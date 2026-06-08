@@ -1,0 +1,20 @@
+/* app/globals.css */
+@import "tailwindcss";
+
+:root {
+  --pitch: #0b3d2e;       /* deep grass */
+  --pitch-2: #0f5138;
+  --gold: #f2c14e;        /* trophy gold */
+  --cream: #f6f3ea;
+  --ink: #14201b;
+}
+
+html, body {
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(242,193,78,0.10), transparent 60%),
+    var(--cream);
+  color: var(--ink);
+}
+
+.font-display { font-family: var(--font-display), system-ui, sans-serif; }
+.font-body    { font-family: var(--font-body), system-ui, sans-serif; }
