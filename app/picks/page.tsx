@@ -21,7 +21,7 @@ export default async function PicksPage() {
     if (b.gd !== a.gd) return b.gd - a.gd;                         // goal difference, high → low
     const grp = String(a.grp ?? "").localeCompare(String(b.grp ?? "")); // group A → L
     if (grp !== 0) return grp;
-    return String(a.name ?? "").localeCompare(String(b.name ?? ""));    // stable final tiebreak
+    return String(a.pot ?? "").localeCompare(String(b.pot ?? ""));    // stable final tiebreak on pot
   });
 
   return (
