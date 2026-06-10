@@ -46,7 +46,7 @@ const POTS: Record<number, number> = {
        9:  1,  //[H] Spain
        7:  2,  //[H] Uruguay
        2:  1,  //[I] France
-    1090:  2,  //[I] Norway
+    1090:  3,  //[I] Norway
       13:  2,  //[I] Senegal
     1532:  3,  //[J] Algeria
       26:  1,  //[J] Argentina
