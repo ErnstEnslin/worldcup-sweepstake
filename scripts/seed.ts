@@ -2,6 +2,16 @@
 import { db } from "../lib/poller/db";
 import { getTeams, getStandings } from "../lib/poller/api";
 
+// Pull a real group letter ("A".."L") from API-Football's standings label.
+// Skips supplementary tables such as "Ranking of third-placed teams".
+function parseGroup(raw: string | null): string | null {
+  const s = (raw ?? "").trim();
+  const m = s.match(/group\s+([a-z0-9]+)/i); // matches "Group A".."Group L"
+  if (m) return m[1].toUpperCase();
+  if (/^[a-z]$/i.test(s)) return s.toUpperCase(); // a bare "A"/"H" label
+  return null; // anything else (the third-placed ranking table) is ignored
+}
+
 // ============================================================
 //  STEP B — fill these in AFTER running `npm run seed -- teams`.
 // ============================================================
@@ -82,9 +92,12 @@ async function seedTeams() {
   try {
     const st = await getStandings();
     const groups = st.response?.[0]?.league?.standings ?? [];
-    for (const g of groups)
-      for (const row of g)
-        groupOf[row.team.id] = (row.group ?? "").replace(/group/i, "").trim();
+    for (const g of groups) {
+      for (const row of g) {
+        const grp = parseGroup(row.group);
+        if (grp) groupOf[row.team.id] = grp; // ignore "Ranking of third-placed teams" etc.
+      }
+    }
   } catch {
     console.log("Standings/groups not available yet — you can set `grp` later.");
   }
