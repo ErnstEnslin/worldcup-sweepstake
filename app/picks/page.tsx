@@ -6,7 +6,7 @@ export const revalidate = 60;
 export default async function PicksPage() {
   const { data } = await supabase
     .from("teams")
-    .select("name, grp, pot, team_stats(played, wins, draws, losses, goals_for, goals_against, red_cards, points), picks(players(name))")
+    .select("name, flag, grp, pot, team_stats(played, wins, draws, losses, goals_for, goals_against, red_cards, points), picks(players(name))")
     .order("pot", { ascending: true })
     .order("grp", { ascending: true });
 
@@ -42,7 +42,22 @@ export default async function PicksPage() {
                     style={{ background: "var(--panel-2)", border: "1px solid var(--border)" }}>{r.pot ?? "—"}</span>
                 </td>
                 <td className="px-3 py-2">{r.grp ?? "—"}</td>
-                <td className="px-3 py-2 font-semibold">{r.name}</td>
+                <td className="px-3 py-2 font-semibold">
+                  <span className="inline-flex items-center gap-2">
+                    {r.flag && (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={r.flag}
+                        alt=""
+                        width={22}
+                        height={16}
+                        className="rounded-sm shrink-0"
+                        style={{ border: "1px solid var(--border)", objectFit: "cover" }}
+                      />
+                    )}
+                    {r.name}
+                  </span>
+                </td>
                 <td className="px-3 py-2" style={{ color: "var(--muted)" }}>{r.owner}</td>
                 <td className="px-3 py-2 text-center tnum">{r.st.played ?? 0}</td>
                 <td className="px-3 py-2 text-center tnum">{r.st.wins ?? 0}-{r.st.draws ?? 0}-{r.st.losses ?? 0}</td>
