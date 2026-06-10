@@ -1,5 +1,6 @@
 // app/page.tsx
 import { supabase } from "@/lib/supabase";
+import ScoringInfo from "./scoring-info";
 
 export const revalidate = 60;
 
@@ -131,6 +132,7 @@ export default async function Page() {
           <Award title="💥 Biggest Win" subtitle="Largest winning margin" value={biggest ? biggest.line : "—"} />
         </div>
       </section>
+      <ScoringInfo />
     </div>
   );
 }
