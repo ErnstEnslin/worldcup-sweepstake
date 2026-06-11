@@ -14,9 +14,9 @@ export const SCORING = {
   stageBonus: {
     "Round of 32": 1,
     "Round of 16": 2,
-    "Quarter-finals": 4,
-    "Semi-finals": 6,
-    "Final": 8,
+    "Quarter-finals": 3,
+    "Semi-finals": 4,
+    "Final": 5,
   } as Record<string, number>,
 
   // Optional extra for winning the tournament. 0 = off (the final win already
@@ -30,9 +30,9 @@ export const SCORING = {
   // meaningful. (Pot 1 = strongest.) Set every value to 1 to turn it off.
   potMultiplier: {
     1: 1,     // strongest teams — no boost
-    2: 1.5,
-    3: 2,
-    4: 3,     // weakest teams — biggest boost
+    2: 1.2,
+    3: 1.5,
+    4: 2,     // weakest teams — biggest boost
   } as Record<number, number>,
 };
 
