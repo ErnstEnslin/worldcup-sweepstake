@@ -30,7 +30,7 @@ export const SCORING = {
   // meaningful. (Pot 1 = strongest.) Set every value to 1 to turn it off.
   potMultiplier: {
     1: 1,     // strongest teams — no boost
-    2: 1.2,
+    2: 1.25,
     3: 1.5,
     4: 2,     // weakest teams — biggest boost
   } as Record<number, number>,
