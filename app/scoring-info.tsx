@@ -13,9 +13,9 @@ const ROUND_BONUSES: [string, number][] = [
 ];
 const POT_MULTIPLIERS: [string, string][] = [
   ["Pot 1", "×1"],
-  ["Pot 2", "×1.5"],
-  ["Pot 3", "×2"],
-  ["Pot 4", "×3"],
+  ["Pot 2", "×1.25"],
+  ["Pot 3", "×1.5"],
+  ["Pot 4", "×2"],
 ];
 
 export default function ScoringInfo() {
