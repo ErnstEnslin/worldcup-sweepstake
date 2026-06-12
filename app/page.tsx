@@ -102,28 +102,31 @@ export default async function Page() {
   const pDirtyVal = pDirty.length && (pDirty[0].red > 0 || pDirty[0].yellow > 0)
     ? `${names(pDirty)} (${pDirty[0].red}R / ${pDirty[0].yellow}Y)` : "—";
 
-  // ---------- team awards (single holder, as before) ----------
+  // ---------- team awards (show ALL joint leaders) ----------
   const activeTeams = [...teamMap.values()].filter((t) => t.played > 0);
-  const top = <T,>(arr: T[], key: (x: T) => number) =>
-    arr.length ? arr.reduce((b, x) => (key(x) > key(b) ? x : b), arr[0]) : null;
-  const low = <T,>(arr: T[], key: (x: T) => number) =>
-    arr.length ? arr.reduce((b, x) => (key(x) < key(b) ? x : b), arr[0]) : null;
 
-  const tBoot = top(activeTeams, (x) => x.gf);
-  const tCurtain = low(activeTeams, (x) => x.ga);
-  const tSieve = top(activeTeams, (x) => x.ga);
-  const tDirty = activeTeams.length ? activeTeams.slice().sort((a, b) => b.red - a.red || b.yellow - a.yellow)[0] : null;
-  const cinderella = [...teamMap.values()].filter((o) => o.pot === 4)
-    .sort((a, b) => STAGE_RANK.indexOf(b.stage) - STAGE_RANK.indexOf(a.stage))[0] ?? null;
+  const tBootL = leaders(activeTeams, (a, b) => b.gf - a.gf);
+  const tBoot = { show: tBootL.length > 0 && tBootL[0].gf > 0, winners: tBootL, amount: tBootL[0] ? String(tBootL[0].gf) : null };
 
-  let biggest: { line: string; diff: number } | null = null;
-  for (const m of matches as any[]) {
-    if (!FIN_SET.has(m.status) || m.home_goals == null || m.away_goals == null) continue;
-    const diff = Math.abs(m.home_goals - m.away_goals);
-    if (!biggest || diff > biggest.diff) {
-      biggest = { diff, line: `${teamName.get(m.home_team_id) ?? "?"} ${m.home_goals}–${m.away_goals} ${teamName.get(m.away_team_id) ?? "?"}` };
-    }
-  }
+  const tCurtainL = leaders(activeTeams, (a, b) => a.ga - b.ga);
+  const tCurtain = { show: tCurtainL.length > 0, winners: tCurtainL, amount: tCurtainL[0] ? String(tCurtainL[0].ga) : null };
+
+  const tSieveL = leaders(activeTeams, (a, b) => b.ga - a.ga);
+  const tSieve = { show: tSieveL.length > 0 && tSieveL[0].ga > 0, winners: tSieveL, amount: tSieveL[0] ? String(tSieveL[0].ga) : null };
+
+  const tDirtyL = leaders(activeTeams, (a, b) => (b.red - a.red) || (b.yellow - a.yellow));
+  const tDirty = { show: tDirtyL.length > 0 && (tDirtyL[0].red > 0 || tDirtyL[0].yellow > 0), winners: tDirtyL, amount: tDirtyL[0] ? `${tDirtyL[0].red}R / ${tDirtyL[0].yellow}Y` : null };
+
+  const pot4 = [...teamMap.values()].filter((o) => o.pot === 4);
+  const cindL = leaders(pot4, (a, b) => STAGE_RANK.indexOf(b.stage) - STAGE_RANK.indexOf(a.stage));
+  const cinderella = { show: cindL.length > 0 && STAGE_RANK.indexOf(cindL[0].stage) > 0, winners: cindL, amount: cindL[0] ? cindL[0].stage : null };
+
+  const finished = (matches as any[]).filter((m) => FIN_SET.has(m.status) && m.home_goals != null && m.away_goals != null);
+  const maxDiff = finished.reduce((mx, m) => Math.max(mx, Math.abs(m.home_goals - m.away_goals)), 0);
+  const biggestLines = maxDiff > 0
+    ? finished.filter((m) => Math.abs(m.home_goals - m.away_goals) === maxDiff)
+        .map((m) => `${teamName.get(m.home_team_id) ?? "?"} ${m.home_goals}–${m.away_goals} ${teamName.get(m.away_team_id) ?? "?"}`)
+    : [];
 
   const hasLive = (matches as any[]).some((m) => LIVE_SET.has(m.status));
   const rankColor = (i: number) =>
@@ -183,19 +186,19 @@ export default async function Page() {
           <Award title="🟥 Dirtiest Squad" subtitle="Most red cards" value={pDirtyVal} />
         </AwardGroup>
 
-        <AwardGroup label="Team Awards" sub="Individual team performances" className="mt-8">
-          <Award title="🥅 Golden Boot" subtitle="Most goals scored"
-            value={tBoot ? `${tBoot.team} (${tBoot.gf})` : "—"} owner={tBoot?.owners.join(", ")} />
-          <Award title="🧱 Iron Curtain" subtitle="Fewest goals conceded"
-            value={tCurtain ? `${tCurtain.team} (${tCurtain.ga})` : "—"} owner={tCurtain?.owners.join(", ")} />
-          <Award title="🕳️ The Sieve" subtitle="Most goals conceded"
-            value={tSieve ? `${tSieve.team} (${tSieve.ga})` : "—"} owner={tSieve?.owners.join(", ")} />
-          <Award title="🟥 Dirtiest Team" subtitle="Most red cards"
-            value={tDirty ? `${tDirty.team} (${tDirty.red}R / ${tDirty.yellow}Y)` : "—"} owner={tDirty?.owners.join(", ")} />
-          <Award title="✨ Cinderella" subtitle="Pot 4 team gone furthest"
-            value={cinderella ? `${cinderella.team} (${cinderella.stage})` : "—"} owner={cinderella?.owners.join(", ")} />
+        <AwardGroup label="Team Awards" sub="Individual team performances · ties shared" className="mt-8">
+          <TeamAward title="🥅 Golden Boot" subtitle="Most goals scored"
+            winners={tBoot.show ? tBoot.winners : []} amount={tBoot.show ? tBoot.amount : null} />
+          <TeamAward title="🧱 Iron Curtain" subtitle="Fewest goals conceded"
+            winners={tCurtain.show ? tCurtain.winners : []} amount={tCurtain.show ? tCurtain.amount : null} />
+          <TeamAward title="🕳️ The Sieve" subtitle="Most goals conceded"
+            winners={tSieve.show ? tSieve.winners : []} amount={tSieve.show ? tSieve.amount : null} />
+          <TeamAward title="🟥 Dirtiest Team" subtitle="Most red cards"
+            winners={tDirty.show ? tDirty.winners : []} amount={tDirty.show ? tDirty.amount : null} />
+          <TeamAward title="✨ Cinderella" subtitle="Pot 4 team gone furthest"
+            winners={cinderella.show ? cinderella.winners : []} amount={cinderella.show ? cinderella.amount : null} />
           <Award title="💥 Biggest Win" subtitle="Largest winning margin"
-            value={biggest ? biggest.line : "—"} />
+            value={biggestLines.length ? biggestLines.join(" · ") : "—"} />
         </AwardGroup>
       </section>
 
@@ -315,4 +318,37 @@ function Award({ title, subtitle, value, owner }: { title: string; subtitle: str
       )}
     </div>
   );
-    }
+
+  function joinList(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? "—";
+  if (items.length === 2) return `${items[0]} & ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")} & ${items[items.length - 1]}`;
+}
+
+function TeamAward({ title, subtitle, winners, amount }: {
+  title: string; subtitle: string; winners: { team: string; owners: string[] }[]; amount: string | null;
+}) {
+  const empty = winners.length === 0 || amount == null;
+  const headline = empty ? "—" : `${joinList(winners.map((w) => w.team))} (${amount})`;
+  return (
+    <div className="panel p-5 transition hover:-translate-y-0.5">
+      <div className="font-semibold">{title}</div>
+      <div className="text-xs mt-0.5" style={{ color: "var(--muted)" }}>{subtitle}</div>
+      <div className="font-display text-lg mt-3 leading-snug" style={{ color: "var(--accent)" }}>{headline}</div>
+      {!empty && (
+        <div className="text-xs mt-1 space-y-0.5" style={{ color: "var(--muted)" }}>
+          {winners.length === 1 ? (
+            <div>owned by <span className="font-semibold" style={{ color: "var(--text)" }}>{winners[0].owners.join(", ")}</span></div>
+          ) : (
+            winners.map((w) => (
+              <div key={w.team}>
+                <span style={{ color: "var(--text)", fontWeight: 600 }}>{w.team}</span> — {w.owners.join(", ")}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+}
