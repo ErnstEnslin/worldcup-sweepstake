@@ -318,8 +318,9 @@ function Award({ title, subtitle, value, owner }: { title: string; subtitle: str
       )}
     </div>
   );
+}
 
-  function joinList(items: string[]): string {
+function joinList(items: string[]): string {
   if (items.length <= 1) return items[0] ?? "—";
   if (items.length === 2) return `${items[0]} & ${items[1]}`;
   return `${items.slice(0, -1).join(", ")} & ${items[items.length - 1]}`;
@@ -350,5 +351,4 @@ function TeamAward({ title, subtitle, winners, amount }: {
       )}
     </div>
   );
-}
 }
