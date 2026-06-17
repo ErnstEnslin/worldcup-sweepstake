@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import ScoringInfo from "./scoring-info";
 import AutoRefresh from "./auto-refresh";
+import Link from "next/link";
 
 export const revalidate = 0; // was 60 — render fresh each request so live scores aren't stale
 
@@ -257,7 +258,7 @@ function LiveStrip({ matches, teamName, teamFlag, now }: {
             : isFin(m) ? (m.status === "PEN" ? "FT (pens)" : m.status === "AET" ? "AET" : "Full time")
             : fmtTime(m.dt);
           return (
-            <div key={m.id} className="panel shrink-0 p-3" style={{ minWidth: 210 }}>
+            <Link key={m.id} href={`/matches/${m.id}`} className="panel shrink-0 p-3 block hover:-translate-y-0.5 transition" style={{ minWidth: 210 }}>
               <Row flag={teamFlag.get(m.home_team_id)} name={teamName.get(m.home_team_id) ?? "?"}
                 goals={played ? m.home_goals : null}
                 win={m.winner_team_id === m.home_team_id} />
@@ -268,7 +269,7 @@ function LiveStrip({ matches, teamName, teamFlag, now }: {
                 {live && <span className="inline-block w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: "#ef4444" }} />}
                 {status}
               </div>
-            </div>
+            </Link>
           );
         })}
       </div>
