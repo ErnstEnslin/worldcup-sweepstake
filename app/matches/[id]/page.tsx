@@ -8,7 +8,16 @@ const LIVE_SET = new Set(["1H", "HT", "2H", "ET", "BT", "P", "SUSP", "INT", "LIV
 const fmtDateTime = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Johannesburg", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d);
 
 const STAT_ORDER = ["Ball Possession", "expected_goals", "Total Shots", "Shots on Goal", "Shots off Goal", "Blocked Shots", "Corner Kicks", "Offsides", "Fouls", "Yellow Cards", "Red Cards", "Goalkeeper Saves", "Total passes", "Passes accurate", "Passes %"];
-const STAT_LABEL: Record<string, string> = { "Ball Possession": "Possession", "Shots on Goal": "Shots on target", "Shots off Goal": "Shots off target", "Total passes": "Passes", "Passes accurate": "Accurate passes", "Passes %": "Pass accuracy", expected_goals: "xG" };
+const STAT_LABEL: Record<string, string> = {
+  "Ball Possession": "Possession",
+  "Shots on Goal": "Shots on target",
+  "Shots off Goal": "Shots off target",
+  "Total passes": "Passes",
+  "Passes accurate": "Accurate passes",
+  "Passes %": "Pass accuracy",
+  expected_goals: "xG",
+  goals_prevented: "Goals prevented",
+};
 
 export default async function MatchPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
