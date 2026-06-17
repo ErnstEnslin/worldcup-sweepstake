@@ -1,6 +1,6 @@
 // lib/poller/index.ts
 import { db } from "./db";
-import { getFixtures, getEvents, lastRemaining } from "./api";
+import { getFixtures, getEvents, lastRemaining, getStatistics } from "./api";
 import {
   FINISHED, LIVE, STATS_FETCH_CAP, PRE_KICKOFF_MIN, POST_KICKOFF_HRS,
 } from "./config";
@@ -46,30 +46,71 @@ async function activityDue(): Promise<boolean> {
   return (near.count ?? 0) > 0;
 }
 
-// --- fetch card events for finished matches we haven't processed ---------
-async function fetchCards() {
+// --- fetch events + statistics for finished matches we haven't processed --
+async function fetchFinishedDetails() {
   const { data: todo } = await db.from("matches")
     .select("id, home_team_id, away_team_id")
     .in("status", FINISHED).eq("stats_fetched", false)
     .limit(STATS_FETCH_CAP);
 
   for (const m of todo ?? []) {
-    const ev = await getEvents(m.id);
     let hy = 0, hr = 0, ay = 0, ar = 0;
-    for (const e of ev.response ?? []) {
-      if (e.type !== "Card") continue;
-      const isHome = e.team?.id === m.home_team_id;
-      const isRed = e.detail === "Red Card" || e.detail === "Second Yellow card";
-      if (isRed) isHome ? hr++ : ar++;
-      else isHome ? hy++ : ay++;
+
+    // 1) events -> card tallies + timeline rows
+    try {
+      const ev = await getEvents(m.id);
+      const list = ev.response ?? [];
+
+      for (const e of list) {
+        if (e.type !== "Card") continue;
+        const isHome = e.team?.id === m.home_team_id;
+        const isRed = e.detail === "Red Card" || e.detail === "Second Yellow card";
+        if (isRed) isHome ? hr++ : ar++;
+        else isHome ? hy++ : ay++;
+      }
+
+      const eventRows = list.map((e: any) => ({
+        match_id: m.id,
+        team_id: e.team?.id ?? null,
+        minute: e.time?.elapsed ?? null,
+        extra: e.time?.extra ?? null,
+        type: e.type ?? null,
+        detail: e.detail ?? null,
+        player: e.player?.name ?? null,
+        assist: e.assist?.name ?? null,
+      }));
+      // replace prior rows so re-fetches / backfill stay idempotent
+      await db.from("match_events").delete().eq("match_id", m.id);
+      if (eventRows.length) await db.from("match_events").insert(eventRows);
+    } catch (err) {
+      console.log(`events fetch failed for ${m.id}:`, err);
     }
+
+    // 2) team statistics -> match_stats
+    try {
+      const stat = await getStatistics(m.id);
+      const statRows = (stat.response ?? [])
+        .map((s: any) => ({
+          match_id: m.id,
+          team_id: s.team?.id,
+          stats: Object.fromEntries((s.statistics ?? []).map((x: any) => [x.type, x.value])),
+        }))
+        .filter((r: any) => r.team_id != null);
+      if (statRows.length) {
+        await db.from("match_stats").upsert(statRows, { onConflict: "match_id,team_id" });
+      }
+    } catch (err) {
+      console.log(`statistics fetch failed for ${m.id}:`, err);
+    }
+
+    // 3) store card tallies + mark processed
     await db.from("matches").update({
       home_yellow: hy, home_red: hr, away_yellow: ay, away_red: ar,
       stats_fetched: true,
     }).eq("id", m.id);
 
     if (lastRemaining && Number(lastRemaining) < 5) {
-      console.log("Low on requests — stopping card fetch for this run.");
+      console.log("Low on requests — stopping detail fetch for this run.");
       break;
     }
   }
@@ -172,7 +213,7 @@ export async function runPoll() {
     await db.from("matches").upsert(matchRows, { onConflict: "id" });
   }
 
-  await fetchCards();
+  await fetchFinishedDetails();
   await recomputeTeamStats();
   await recomputeStandings();
 
