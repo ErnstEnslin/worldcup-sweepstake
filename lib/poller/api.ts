@@ -34,3 +34,6 @@ export const getTeams = () =>
 
 export const getStandings = () =>
   getJson(`/standings?league=${LEAGUE_ID}&season=${SEASON}`);
+
+export const getStatistics = (fixtureId: number) =>
+  getJson(`/fixtures/statistics?fixture=${fixtureId}`);

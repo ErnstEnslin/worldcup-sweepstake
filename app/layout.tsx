@@ -33,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </Link>
             <nav className="flex items-center gap-4 sm:gap-5 text-sm font-semibold" style={{ color: "var(--head-text)" }}>
               <Link href="/" className="hover:opacity-80 transition">Leaderboard</Link>
+              <Link href="/matches" className="hover:opacity-80">Matches</Link>
               <Link href="/picks" className="hover:opacity-80 transition">Teams</Link>
               <ThemeToggle />
             </nav>
