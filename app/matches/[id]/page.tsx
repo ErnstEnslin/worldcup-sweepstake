@@ -18,6 +18,7 @@ const STAT_LABEL: Record<string, string> = {
   expected_goals: "xG",
   goals_prevented: "Goals prevented",
 };
+const STAT_HIDE = new Set(["goals_prevented"]);
 
 export default async function MatchPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -188,8 +189,10 @@ function Timeline({ events, homeId, awayId, homeName, awayName }: {
 function StatsPanel({ stats, homeId, awayId }: { stats: any[]; homeId: number; awayId: number }) {
   const home = stats.find((s) => s.team_id === homeId)?.stats ?? {};
   const away = stats.find((s) => s.team_id === awayId)?.stats ?? {};
-  const keys = [...STAT_ORDER.filter((k) => k in home || k in away),
-    ...Object.keys({ ...home, ...away }).filter((k) => !STAT_ORDER.includes(k))];
+  const keys = [
+    ...STAT_ORDER.filter((k) => (k in home || k in away) && !STAT_HIDE.has(k)),
+    ...Object.keys({ ...home, ...away }).filter((k) => !STAT_ORDER.includes(k) && !STAT_HIDE.has(k)),
+  ];
   const num = (v: any) => (v == null ? 0 : parseFloat(String(v).replace("%", "")) || 0);
   const disp = (v: any) => (v == null ? "0" : String(v));
 
