@@ -1,5 +1,6 @@
 // lib/poller/api.ts
-import { LEAGUE_ID, SEASON } from "./config";
+const LEAGUE_ID = 1;     // FIFA World Cup in API-Football
+const SEASON = 2026;
 
 const BASE = "https://v3.football.api-sports.io";
 const KEY = process.env.API_FOOTBALL_KEY;

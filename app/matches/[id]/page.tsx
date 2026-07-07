@@ -7,7 +7,13 @@ const FIN_SET = new Set(["FT", "AET", "PEN"]);
 const LIVE_SET = new Set(["1H", "HT", "2H", "ET", "BT", "P", "SUSP", "INT", "LIVE"]);
 const fmtDateTime = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Johannesburg", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d);
 
-const STAT_ORDER = ["Ball Possession", "expected_goals", "Total Shots", "Shots on Goal", "Shots off Goal", "Blocked Shots", "Corner Kicks", "Offsides", "Fouls", "Yellow Cards", "Red Cards", "Goalkeeper Saves", "Total passes", "Passes accurate", "Passes %"];
+const STAT_ORDER = [
+  "Ball Possession", "expected_goals", "Total Shots", "Shots on Goal", "Shots off Goal",
+  "Blocked Shots", "Corner Kicks", "Offsides", "Fouls", "Yellow Cards", "Red Cards",
+  "Goalkeeper Saves", "Total passes", "Passes accurate", "Passes %",
+  // richer ESPN-only rows
+  "Tackles", "Interceptions", "Clearances", "Crosses", "Long Balls",
+];
 const STAT_LABEL: Record<string, string> = {
   "Ball Possession": "Possession",
   "Shots on Goal": "Shots on target",
@@ -16,8 +22,9 @@ const STAT_LABEL: Record<string, string> = {
   "Passes accurate": "Accurate passes",
   "Passes %": "Pass accuracy",
   expected_goals: "xG",
-  goals_prevented: "Goals prevented",
+  "Long Balls": "Long balls",
 };
+
 const STAT_HIDE = new Set(["goals_prevented"]);
 
 export default async function MatchPage({ params }: { params: Promise<{ id: string }> }) {
@@ -189,10 +196,8 @@ function Timeline({ events, homeId, awayId, homeName, awayName }: {
 function StatsPanel({ stats, homeId, awayId }: { stats: any[]; homeId: number; awayId: number }) {
   const home = stats.find((s) => s.team_id === homeId)?.stats ?? {};
   const away = stats.find((s) => s.team_id === awayId)?.stats ?? {};
-  const keys = [
-    ...STAT_ORDER.filter((k) => (k in home || k in away) && !STAT_HIDE.has(k)),
-    ...Object.keys({ ...home, ...away }).filter((k) => !STAT_ORDER.includes(k) && !STAT_HIDE.has(k)),
-  ];
+  const keys = [...STAT_ORDER.filter((k) => k in home || k in away),
+    ...Object.keys({ ...home, ...away }).filter((k) => !STAT_ORDER.includes(k))];
   const num = (v: any) => (v == null ? 0 : parseFloat(String(v).replace("%", "")) || 0);
   const disp = (v: any) => (v == null ? "0" : String(v));
 
@@ -200,7 +205,8 @@ function StatsPanel({ stats, homeId, awayId }: { stats: any[]; homeId: number; a
     <div className="panel p-5 space-y-4">
       {keys.map((k) => {
         const hv = num(home[k]), av = num(away[k]), tot = hv + av;
-        const hpct = tot ? (hv / tot) * 100 : 50;
+        const showBar = hv >= 0 && av >= 0 && tot > 0; // guard against odd/negative values
+        const hpct = showBar ? (hv / tot) * 100 : 50;
         return (
           <div key={k}>
             <div className="flex justify-between text-sm mb-1">
@@ -208,10 +214,12 @@ function StatsPanel({ stats, homeId, awayId }: { stats: any[]; homeId: number; a
               <span style={{ color: "var(--muted)" }}>{STAT_LABEL[k] ?? k}</span>
               <span className="font-semibold tnum">{disp(away[k])}</span>
             </div>
-            <div className="flex h-2 rounded overflow-hidden" style={{ background: "var(--border)" }}>
-              <div style={{ width: `${hpct}%`, background: "#2563eb" }} />
-              <div style={{ flex: 1, background: "#d946ef" }} />
-            </div>
+            {showBar && (
+              <div className="flex h-2 rounded overflow-hidden" style={{ background: "var(--border)" }}>
+                <div style={{ width: `${hpct}%`, background: "#2563eb" }} />
+                <div style={{ flex: 1, background: "#d946ef" }} />
+              </div>
+            )}
           </div>
         );
       })}
