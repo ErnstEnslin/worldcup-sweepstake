@@ -2,7 +2,7 @@
 import { db } from "./db";
 import {
   getScoreboard, getSummary, espnStatus, mapDetailEvents, mapKeyEvents,
-  mapTeamStats, cardCounts, lastNote,
+  mapTeamStats, cardCounts, teamExpectedGoals, lastNote,
 } from "./espn";
 import {
   FINISHED, LIVE, STATS_FETCH_CAP, SUMMARY_DELAY_MS,
@@ -215,7 +215,10 @@ async function fetchFinishedDetails(
       for (const tb of teams) {
         const ourId = xw.get(Number(tb.team?.id));
         if (ourId == null) continue;
-        statRows.push({ match_id: m.id, team_id: ourId, stats: mapTeamStats(tb.statistics) });
+        const stats = mapTeamStats(tb.statistics);
+        const xg = teamExpectedGoals(sum, Number(tb.team?.id)); // null if ESPN has no xG
+        if (xg != null) stats["expected_goals"] = xg;
+        statRows.push({ match_id: m.id, team_id: ourId, stats });
         const { y, r } = cardCounts(tb.statistics);
         if (ourId === m.home_team_id) { hy = y; hr = r; }
         else if (ourId === m.away_team_id) { ay = y; ar = r; }

@@ -8,14 +8,13 @@ const FIN_SET = new Set(["FT", "AET", "PEN"]);
 const LIVE_SET = new Set(["1H", "HT", "2H", "ET", "BT", "P", "SUSP", "INT", "LIVE"]);
 const fmtDateTime = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Johannesburg", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d);
 
-// Order the stat rows appear in. "expected_goals" is left in harmlessly — ESPN
-// has no team-level xG, so it's simply absent and filtered out below.
-const STAT_ORDER = [
-  "Ball Possession", "expected_goals", "Total Shots", "Shots on Goal", "Shots off Goal",
-  "Blocked Shots", "Corner Kicks", "Offsides", "Fouls", "Yellow Cards", "Red Cards",
-  "Goalkeeper Saves", "Total passes", "Passes accurate", "Passes %",
-  // richer ESPN-only rows
-  "Tackles", "Interceptions", "Clearances", "Crosses", "Long Balls",
+// Stats grouped into readable sections. "expected_goals" (xG) leads Attack; it
+// only renders when the poller managed to derive an xG value from ESPN.
+const STAT_GROUPS: { title: string; keys: string[] }[] = [
+  { title: "Attack", keys: ["expected_goals", "Total Shots", "Shots on Goal", "Shots off Goal", "Blocked Shots", "Corner Kicks", "Offsides"] },
+  { title: "Possession & passing", keys: ["Ball Possession", "Total passes", "Passes accurate", "Passes %", "Crosses", "Long Balls"] },
+  { title: "Defence", keys: ["Tackles", "Interceptions", "Clearances", "Goalkeeper Saves"] },
+  { title: "Discipline", keys: ["Fouls", "Yellow Cards", "Red Cards"] },
 ];
 const STAT_LABEL: Record<string, string> = {
   "Ball Possession": "Possession",
@@ -24,6 +23,7 @@ const STAT_LABEL: Record<string, string> = {
   "Total passes": "Passes",
   "Passes accurate": "Accurate passes",
   "Passes %": "Pass accuracy",
+  "Goalkeeper Saves": "Saves",
   expected_goals: "xG",
   "Long Balls": "Long balls",
 };
@@ -266,21 +266,16 @@ function Timeline({ events, homeId, awayId, homeName, awayName }: {
                 <span className="text-lg leading-none w-6 text-center" aria-hidden>{icon(e)}</span>
                 <span className="flex-1 min-w-0">
                   {e.isSub ? (
-                  <span className="text-sm inline-flex items-center flex-wrap gap-x-1.5">
-                    {e.player && (
-                      <span><span aria-hidden style={{ color: GOAL_C }}>↑</span> <span className="font-semibold">{e.player}</span></span>
-                    )}
-                    {e.assist && (
-                      <span style={{ color: "var(--muted)" }}><span aria-hidden style={{ color: RED_C }}>↓</span> {e.assist}</span>
-                    )}
-                    {!e.player && !e.assist && <span className="font-semibold">Substitution</span>}
-                  </span>
-                ) : (
-                  <>
-                    <span className="font-semibold text-sm">{e.player ?? "—"}</span>
-                    {tag && <span className="text-xs ml-1.5" style={{ color: "var(--muted)" }}>· {tag}</span>}
-                  </>
-                )}
+                    <span className="text-sm">
+                      <span className="font-semibold">{e.player ?? "?"}</span>
+                      <span style={{ color: "var(--muted)" }}> ↔ {e.assist ?? "?"}</span>
+                    </span>
+                  ) : (
+                    <>
+                      <span className="font-semibold text-sm">{e.player ?? (e.isGoal ? "Goal" : e.isPenMiss ? "Penalty" : e.isRed ? "Red card" : "Yellow card")}</span>
+                      {tag && <span className="text-xs ml-1.5" style={{ color: "var(--muted)" }}>· {tag}</span>}
+                    </>
+                  )}
                 </span>
                 <span className="flex items-center gap-1.5 text-xs shrink-0" style={{ color: teamColor }}>
                   <span className="inline-block w-2 h-2 rounded-full" style={{ background: teamColor }} />
@@ -313,30 +308,44 @@ function label(e: any): string {
 function StatsPanel({ stats, homeId, awayId }: { stats: any[]; homeId: number; awayId: number }) {
   const home = stats.find((s) => s.team_id === homeId)?.stats ?? {};
   const away = stats.find((s) => s.team_id === awayId)?.stats ?? {};
-  const keys = [...STAT_ORDER.filter((k) => k in home || k in away),
-    ...Object.keys({ ...home, ...away }).filter((k) => !STAT_ORDER.includes(k))];
   const num = (v: any) => (v == null ? 0 : parseFloat(String(v).replace("%", "")) || 0);
   const disp = (v: any) => (v == null ? "0" : String(v));
 
+  // any stat not assigned to a group falls into a final "Other" section
+  const known = new Set(STAT_GROUPS.flatMap((g) => g.keys));
+  const extras = Object.keys({ ...home, ...away }).filter((k) => !known.has(k));
+  const groups = extras.length ? [...STAT_GROUPS, { title: "Other", keys: extras }] : STAT_GROUPS;
+
+  const StatRow = (k: string) => {
+    const hv = num(home[k]), av = num(away[k]), tot = hv + av;
+    const showBar = hv >= 0 && av >= 0 && tot > 0;
+    const hpct = showBar ? (hv / tot) * 100 : 50;
+    return (
+      <div key={k}>
+        <div className="flex justify-between text-sm mb-1">
+          <span className="font-semibold tnum">{disp(home[k])}</span>
+          <span style={{ color: "var(--muted)" }}>{STAT_LABEL[k] ?? k}</span>
+          <span className="font-semibold tnum">{disp(away[k])}</span>
+        </div>
+        {showBar && (
+          <div className="flex h-2 rounded overflow-hidden" style={{ background: "var(--border)" }}>
+            <div style={{ width: `${hpct}%`, background: "#2563eb" }} />
+            <div style={{ flex: 1, background: "#d946ef" }} />
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
-    <div className="panel p-5 space-y-4">
-      {keys.map((k) => {
-        const hv = num(home[k]), av = num(away[k]), tot = hv + av;
-        const showBar = hv >= 0 && av >= 0 && tot > 0; // guard against odd/negative values
-        const hpct = showBar ? (hv / tot) * 100 : 50;
+    <div className="panel p-5 space-y-6">
+      {groups.map((g) => {
+        const keys = g.keys.filter((k) => k in home || k in away);
+        if (!keys.length) return null;
         return (
-          <div key={k}>
-            <div className="flex justify-between text-sm mb-1">
-              <span className="font-semibold tnum">{disp(home[k])}</span>
-              <span style={{ color: "var(--muted)" }}>{STAT_LABEL[k] ?? k}</span>
-              <span className="font-semibold tnum">{disp(away[k])}</span>
-            </div>
-            {showBar && (
-              <div className="flex h-2 rounded overflow-hidden" style={{ background: "var(--border)" }}>
-                <div style={{ width: `${hpct}%`, background: "#2563eb" }} />
-                <div style={{ flex: 1, background: "#d946ef" }} />
-              </div>
-            )}
+          <div key={g.title}>
+            <div className="text-xs uppercase tracking-wider mb-3" style={{ color: "var(--muted)" }}>{g.title}</div>
+            <div className="space-y-4">{keys.map(StatRow)}</div>
           </div>
         );
       })}

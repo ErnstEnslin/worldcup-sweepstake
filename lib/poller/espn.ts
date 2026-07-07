@@ -213,3 +213,48 @@ export function mapKeyEvents(
   }
   return rows;
 }
+
+// Best-effort team xG. ESPN has no dependable team-level xG field, so we try,
+// in order: (1) an xG-like stat on the team block, (2) summing per-player xG in
+// the boxscore players table, (3) the rosters table. Returns null if xG isn't
+// present anywhere — then the row simply won't render. Never fabricates a value.
+const XG_RE = /expected.*goal|^xg$/i;
+export function teamExpectedGoals(sum: any, espnTeamId: number): string | null {
+  const idStr = String(espnTeamId);
+
+  // (1) team-level stat, if this competition ever exposes it
+  const teamBlock = (sum?.boxscore?.teams ?? []).find((t: any) => String(t.team?.id) === idStr);
+  for (const s of teamBlock?.statistics ?? []) {
+    if (XG_RE.test(s.name ?? "")) {
+      const v = parseFloat(String(s.displayValue));
+      if (!Number.isNaN(v)) return v.toFixed(2);
+    }
+  }
+
+  // (2) sum per-player xG from the boxscore players table
+  const playersTeam = (sum?.boxscore?.players ?? []).find((p: any) => String(p.team?.id) === idStr);
+  for (const cat of playersTeam?.statistics ?? []) {
+    const keys: string[] = cat.keys ?? cat.names ?? [];
+    const idx = keys.findIndex((k) => XG_RE.test(k));
+    if (idx === -1) continue;
+    let total = 0, any = false;
+    for (const at of cat.athletes ?? []) {
+      const v = parseFloat(String(at.stats?.[idx]));
+      if (!Number.isNaN(v)) { total += v; any = true; }
+    }
+    if (any) return total.toFixed(2);
+  }
+
+  // (3) rosters table (some soccer summaries use this shape instead)
+  const roster = (sum?.rosters ?? []).find((r: any) => String(r.team?.id) === idStr);
+  let rt = 0, rany = false;
+  for (const pl of roster?.roster ?? []) {
+    for (const st of pl.stats ?? []) {
+      if (XG_RE.test(st.name ?? st.abbreviation ?? "")) {
+        const v = parseFloat(String(st.value ?? st.displayValue));
+        if (!Number.isNaN(v)) { rt += v; rany = true; }
+      }
+    }
+  }
+  return rany ? rt.toFixed(2) : null;
+}
