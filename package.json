@@ -11,7 +11,8 @@
     "seed": "tsx --env-file=.env.local scripts/seed.ts",
     "poll": "tsx --env-file=.env.local scripts/poll.ts",
     "espn:map": "tsx --env-file=.env.local scripts/espn-map.ts",
-    "espn:backfill": "tsx --env-file=.env.local scripts/espn-backfill.ts"
+    "espn:backfill": "tsx --env-file=.env.local scripts/espn-backfill.ts",
+    "espn:xg-probe": "tsx --env-file=.env.local scripts/espn-xg-probe.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.0",

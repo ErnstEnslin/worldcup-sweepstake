@@ -2,7 +2,7 @@
 import { db } from "./db";
 import {
   getScoreboard, getSummary, espnStatus, mapDetailEvents, mapKeyEvents,
-  mapTeamStats, cardCounts, teamExpectedGoals, lastNote,
+  mapTeamStats, cardCounts, expectedGoalsByTeam, lastNote,
 } from "./espn";
 import {
   FINISHED, LIVE, STATS_FETCH_CAP, SUMMARY_DELAY_MS,
@@ -210,13 +210,14 @@ async function fetchFinishedDetails(
 
       // (b) rich per-team stats + card tallies — from the summary boxscore.
       const teams = sum?.boxscore?.teams ?? [];
+      const xgByTeam = expectedGoalsByTeam(sum); // { espnTeamId: "1.86" }, empty if absent
       const statRows: any[] = [];
       let hy = 0, hr = 0, ay = 0, ar = 0;
       for (const tb of teams) {
         const ourId = xw.get(Number(tb.team?.id));
         if (ourId == null) continue;
         const stats = mapTeamStats(tb.statistics);
-        const xg = teamExpectedGoals(sum, Number(tb.team?.id)); // null if ESPN has no xG
+        const xg = xgByTeam[String(tb.team?.id)];
         if (xg != null) stats["expected_goals"] = xg;
         statRows.push({ match_id: m.id, team_id: ourId, stats });
         const { y, r } = cardCounts(tb.statistics);
