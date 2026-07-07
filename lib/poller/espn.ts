@@ -169,3 +169,47 @@ export function mapDetailEvents(
   }
   return rows;
 }
+
+// Substitutions + saved/missed penalties come from the summary's keyEvents
+// (they're not in the scoreboard details[]). Shootout penalties are excluded so
+// a PEN result doesn't flood the timeline. Used only for finished matches.
+export function mapKeyEvents(
+  keyEvents: any[],
+  matchId: number,
+  espnToOur: Map<number, number>,
+) {
+  const rows: any[] = [];
+  for (const k of keyEvents ?? []) {
+    const text = (k.type?.text ?? "").toLowerCase();
+    const period = (k.period?.type ?? k.period?.displayValue ?? "").toString().toLowerCase();
+    const isShootout = text.includes("shootout") || period.includes("shootout") || k.shootout === true;
+    if (isShootout) continue;
+
+    const isSub = text.includes("substitution") || k.substitution === true;
+    const isPenMiss = text.includes("penalty") &&
+      (text.includes("saved") || text.includes("miss")) && k.scoringPlay !== true;
+    if (!isSub && !isPenMiss) continue;
+
+    const espnTeam = k.team?.id != null ? Number(k.team.id) : null;
+    const ourTeam = espnTeam != null ? espnToOur.get(espnTeam) ?? null : null;
+    const { minute, extra } = parseClock(k.clock?.displayValue);
+    const parts = (k.participants ?? [])
+      .map((p: any) => p?.athlete?.displayName)
+      .filter(Boolean);
+
+    if (isSub) {
+      rows.push({
+        match_id: matchId, team_id: ourTeam, minute, extra,
+        type: "Substitution", detail: null,
+        player: parts[0] ?? null, assist: parts[1] ?? null, // rendered as "A ↔ B"
+      });
+    } else {
+      rows.push({
+        match_id: matchId, team_id: ourTeam, minute, extra,
+        type: "Penalty Miss", detail: text.includes("saved") ? "Saved" : "Missed",
+        player: parts[0] ?? null, assist: null,
+      });
+    }
+  }
+  return rows;
+}

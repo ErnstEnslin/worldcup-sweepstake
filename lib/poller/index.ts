@@ -1,7 +1,7 @@
 // lib/poller/index.ts
 import { db } from "./db";
 import {
-  getScoreboard, getSummary, espnStatus, mapDetailEvents,
+  getScoreboard, getSummary, espnStatus, mapDetailEvents, mapKeyEvents,
   mapTeamStats, cardCounts, lastNote,
 } from "./espn";
 import {
@@ -199,7 +199,12 @@ async function fetchFinishedDetails(
       const sum = await getSummary(m.espn_event_id);
       if (!details) details = sum?.header?.competitions?.[0]?.details ?? [];
 
-      const eventRows = mapDetailEvents(details ?? [], m.id, xw);
+      // goals + cards from the scoreboard details (complete, incl. yellows);
+      // subs + saved/missed penalties from the summary keyEvents.
+      const eventRows = [
+        ...mapDetailEvents(details ?? [], m.id, xw),
+        ...mapKeyEvents(sum?.keyEvents ?? [], m.id, xw),
+      ];
       await db.from("match_events").delete().eq("match_id", m.id);
       if (eventRows.length) await db.from("match_events").insert(eventRows);
 
