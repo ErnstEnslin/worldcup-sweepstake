@@ -24,7 +24,7 @@ const STAT_LABEL: Record<string, string> = {
   "Passes accurate": "Accurate passes",
   "Passes %": "Pass accuracy",
   "Goalkeeper Saves": "Saves",
-  expected_goals: "xG",
+  expected_goals: "xG", 
   "Long Balls": "Long balls",
 };
 
@@ -266,16 +266,21 @@ function Timeline({ events, homeId, awayId, homeName, awayName }: {
                 <span className="text-lg leading-none w-6 text-center" aria-hidden>{icon(e)}</span>
                 <span className="flex-1 min-w-0">
                   {e.isSub ? (
-                    <span className="text-sm">
-                      <span className="font-semibold">{e.player ?? "?"}</span>
-                      <span style={{ color: "var(--muted)" }}> ↔ {e.assist ?? "?"}</span>
-                    </span>
-                  ) : (
-                    <>
-                      <span className="font-semibold text-sm">{e.player ?? (e.isGoal ? "Goal" : e.isPenMiss ? "Penalty" : e.isRed ? "Red card" : "Yellow card")}</span>
-                      {tag && <span className="text-xs ml-1.5" style={{ color: "var(--muted)" }}>· {tag}</span>}
-                    </>
-                  )}
+                  <span className="text-sm inline-flex items-center flex-wrap gap-x-1.5">
+                    {e.player && (
+                      <span><span aria-hidden style={{ color: GOAL_C }}>↑</span> <span className="font-semibold">{e.player}</span></span>
+                    )}
+                    {e.assist && (
+                      <span style={{ color: "var(--muted)" }}><span aria-hidden style={{ color: RED_C }}>↓</span> {e.assist}</span>
+                    )}
+                    {!e.player && !e.assist && <span className="font-semibold">Substitution</span>}
+                  </span>
+                ) : (
+                  <>
+                    <span className="font-semibold text-sm">{e.player ?? "—"}</span>
+                    {tag && <span className="text-xs ml-1.5" style={{ color: "var(--muted)" }}>· {tag}</span>}
+                  </>
+                )}
                 </span>
                 <span className="flex items-center gap-1.5 text-xs shrink-0" style={{ color: teamColor }}>
                   <span className="inline-block w-2 h-2 rounded-full" style={{ background: teamColor }} />
