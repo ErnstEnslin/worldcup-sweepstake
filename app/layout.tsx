@@ -41,7 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </header>
         <main className="mx-auto max-w-5xl px-5 py-10">{children}</main>
         <footer className="mx-auto max-w-5xl px-5 pb-12 text-xs text-center" style={{ color: "var(--muted)" }}>
-          Data via API-Football · updates every few minutes during matches.
+          Data via ESPN API · updates every few minutes during matches.
         </footer>
       </body>
     </html>
