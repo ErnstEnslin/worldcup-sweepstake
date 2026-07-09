@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# World Cup 2026 Office Sweepstake
 
-## Getting Started
+Live leaderboard for a 22-player office sweepstake. Each player drafted four teams
+(one per pot); teams earn points for results and knockout progress, multiplied by
+their pot, and the site tracks everything live during the tournament.
 
-First, run the development server:
+**Stack:** Next.js (App Router) · Supabase (Postgres) · Vercel · ESPN's unofficial API.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## How it works
+
+```
+Vercel Cron ──> GET /api/poll (Bearer POLL_SECRET)
+                   │ lib/poller/index.ts
+                   │  1. sweep ESPN scoreboard (one call, whole tournament window)
+                   │  2. per finished match: summary fetch → events, box-score stats, xG
+                   │  3. recompute team_stats (results, cards, furthest stage, points)
+                   │  4. recompute standings (sum of each player's four teams + breakdown)
+                   ▼
+                Supabase ──> server components (read-only anon key, RLS)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- `lib/poller/espn.ts` maps ESPN's shapes back onto API-Football-style codes
+  (`FT`, `1H`, …) so the frontend stayed unchanged through the API migration.
+- xG is derived from each keeper's xGC (= the opponent's xG) and only stored when
+  both sides resolve — see `expectedGoalsByTeam`.
+- Scoring rules live in `lib/poller/scoring.ts`. If you change them, mirror the
+  numbers in `app/scoring-info.tsx` (the "How scoring works" panel).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | Used by | Notes |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | frontend + poller | project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | frontend | read-only via RLS |
+| `SUPABASE_SERVICE_ROLE_KEY` | poller/scripts | write access, server-only |
+| `POLL_SECRET` | `/api/poll` | bearer token the cron sends |
+| `API_FOOTBALL_KEY` | `scripts/seed.ts` only | legacy — one-time seeding, not needed at runtime |
 
-## Learn More
+## Scripts
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run dev            # local dev
+npm run poll           # run one poll cycle locally (uses .env.local)
+npm run seed           # one-time: seed teams/players/picks (legacy API-Football)
+npm run espn:map       # build the ESPN ↔ team-id crosswalk (teams.espn_id)
+npm run espn:backfill  # re-fetch summaries for finished matches
+npm run espn:xg-probe  # inspect ESPN's xG/leaders payload for a match
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The poller is quiet outside match windows: it only spends calls when a match is
+live, imminent (45 min before kickoff), recent (3 h after), or has unfetched stats.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Pages
 
-## Deploy on Vercel
+- `/` — leaderboard (shared ranks, per-team points chips), live/today strip, fun awards, scoring explainer
+- `/matches` — fixtures & results grouped by day (SAST)
+- `/matches/[id]` — score-progression rail, event track & feed, grouped box-score stats
+- `/picks` — every team with owners, record, GD, cards, points
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Pages render fully dynamic (`revalidate = 0`) and self-refresh in the browser —
+every 45 s while a match is live, every 5 min otherwise.
