@@ -1,11 +1,16 @@
 // app/matches/[id]/page.tsx
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+import AutoRefresh from "../../auto-refresh";
 
 export const revalidate = 0;
 
 const FIN_SET = new Set(["FT", "AET", "PEN"]);
 const LIVE_SET = new Set(["1H", "HT", "2H", "ET", "BT", "P", "SUSP", "INT", "LIVE"]);
+const LIVE_LABEL: Record<string, string> = {
+  "1H": "1st half", HT: "Half time", "2H": "2nd half", ET: "Extra time",
+  BT: "Break", P: "Penalties", SUSP: "Suspended", INT: "Interrupted", LIVE: "Live",
+};
 const fmtDateTime = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Johannesburg", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d);
 
 // Stats grouped into readable sections. "expected_goals" (xG) leads Attack; it
@@ -53,6 +58,7 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
 
   return (
     <div className="space-y-8">
+      <AutoRefresh active={live} seconds={45} />
       <Link href="/matches" className="text-sm hover:opacity-80" style={{ color: "var(--muted)" }}>← All matches</Link>
 
       {/* HEADER */}
@@ -68,7 +74,7 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
               : <div className="font-display text-2xl" style={{ color: "var(--muted)" }}>vs</div>}
             <div className="text-xs mt-2 flex items-center justify-center gap-1.5" style={{ color: live ? "#ef4444" : "var(--muted)" }}>
               {live && <span className="w-1.5 h-1.5 rounded-full animate-pulse inline-block" style={{ background: "#ef4444" }} />}
-              {live ? (m.status === "HT" ? "Half time" : "Live") : fin ? (m.status === "PEN" ? "Full time (pens)" : m.status === "AET" ? "After extra time" : "Full time") : "Not started"}
+              {live ? (LIVE_LABEL[m.status] ?? "Live") : fin ? (m.status === "PEN" ? "Full time (pens)" : m.status === "AET" ? "After extra time" : "Full time") : "Not started"}
             </div>
           </div>
           <TeamBig flag={flag.get(awayId)} name={name.get(awayId) ?? "?"} />

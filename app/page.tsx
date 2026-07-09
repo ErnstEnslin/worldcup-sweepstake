@@ -18,7 +18,7 @@ const LIVE_SET = new Set(["1H", "HT", "2H", "ET", "BT", "P", "SUSP", "INT", "LIV
 async function getData() {
   const [standingsRes, picksRes, matchesRes, teamsRes] = await Promise.all([
     supabase.from("standings")
-      .select("player_id, total_points, player:players(name)")
+      .select("player_id, total_points, breakdown, player:players(name)")
       .order("total_points", { ascending: false }),
     supabase.from("picks")
       .select("player_id, pot, players(name), teams(id, name, grp, pot, team_stats(goals_for, goals_against, red_cards, yellow_cards, points, furthest_stage, played))"),
@@ -133,9 +133,15 @@ export default async function Page() {
   const rankColor = (i: number) =>
     i === 0 ? "var(--gold-bright)" : i === 1 ? "var(--silver)" : i === 2 ? "var(--bronze)" : "var(--muted)";
 
+  // standard competition ranking: equal points share a rank (1, 1, 3, ...)
+  const ranks: number[] = [];
+  (standings as any[]).forEach((s, i) => {
+    ranks.push(i > 0 && s.total_points === (standings as any[])[i - 1].total_points ? ranks[i - 1] : i + 1);
+  });
+
   return (
     <div className="space-y-12">
-      <AutoRefresh active={hasLive} seconds={45} />
+      <AutoRefresh active seconds={hasLive ? 45 : 300} />
 
       <LiveStrip matches={matches} teamName={teamName} teamFlag={teamFlag} now={now} />
 
@@ -154,16 +160,17 @@ export default async function Page() {
             </thead>
             <tbody>
               {standings.map((s: any, i: number) => {
+                const rank = ranks[i];
                 const list = (teamsByPlayer.get(s.player_id) ?? []).slice().sort((a, b) => a.pot - b.pot);
-                const teamsStr = list.map((x) => x.name).join(" · ");
+                const bd: Record<string, number> = s.breakdown ?? {};
                 return (
                   <tr key={s.player_id} className="lb-row" style={{ borderTop: "1px solid var(--border)" }}>
-                    <td className="px-4 py-3 text-center font-display text-xl" style={{ color: rankColor(i) }}>{i + 1}</td>
+                    <td className="px-4 py-3 text-center font-display text-xl" style={{ color: rankColor(rank - 1) }}>{rank}</td>
                     <td className="px-4 py-3">
                       <div className="font-semibold">{s.player?.name ?? "—"}</div>
-                      <div className="text-xs sm:hidden mt-0.5" style={{ color: "var(--muted)" }}>{teamsStr}</div>
+                      <div className="sm:hidden mt-1"><TeamChips list={list} breakdown={bd} /></div>
                     </td>
-                    <td className="px-4 py-3 hidden sm:table-cell text-sm" style={{ color: "var(--muted)" }}>{teamsStr}</td>
+                    <td className="px-4 py-3 hidden sm:table-cell"><TeamChips list={list} breakdown={bd} /></td>
                     <td className="px-4 py-3 text-right font-display text-2xl tnum">{s.total_points}</td>
                   </tr>
                 );
@@ -274,6 +281,26 @@ function LiveStrip({ matches, teamName, teamFlag, now }: {
         })}
       </div>
     </section>
+  );
+}
+
+// Per-team contribution chips: name + points, ordered pot 1 → 4.
+// Points come from standings.breakdown (written by the poller each recompute).
+function TeamChips({ list, breakdown }: { list: { pot: number; name: string }[]; breakdown: Record<string, number> }) {
+  return (
+    <span className="inline-flex flex-wrap gap-1.5">
+      {list.map((t) => {
+        const pts = breakdown[t.name];
+        return (
+          <span key={t.name}
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs"
+            style={{ background: "var(--panel-2)", border: "1px solid var(--border)", color: "var(--muted)" }}>
+            {t.name}
+            {pts != null && <span className="font-semibold tnum" style={{ color: "var(--accent)" }}>{pts}</span>}
+          </span>
+        );
+      })}
+    </span>
   );
 }
 

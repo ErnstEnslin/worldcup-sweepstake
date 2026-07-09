@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+import AutoRefresh from "../auto-refresh";
 
 export const revalidate = 0;
 
@@ -28,8 +29,11 @@ export default async function MatchesPage() {
   const upcoming = enriched.filter((m) => !FIN_SET.has(m.status)).sort((a, b) => a.dt - b.dt);
   const results = enriched.filter((m) => FIN_SET.has(m.status)).sort((a, b) => b.dt - a.dt);
 
+  const hasLive = enriched.some((m) => LIVE_SET.has(m.status));
+
   return (
     <div className="space-y-12">
+      <AutoRefresh active seconds={hasLive ? 45 : 300} />
       <section className="rise">
         <h1 className="section-title text-3xl sm:text-4xl mb-6">Fixtures</h1>
         <MatchList matches={upcoming} teamName={teamName} teamFlag={teamFlag} empty="No upcoming fixtures." />
