@@ -1,6 +1,6 @@
 # World Cup 2026 Office Sweepstake
 
-Live leaderboard for a 22-player office sweepstake. Each player drafted four teams
+Archived leaderboard for a 22-player office sweepstake. Each player drafted four teams
 (one per pot); teams earn points for results and knockout progress, multiplied by
 their pot, and the site preserves the final tournament results.
 
@@ -23,8 +23,22 @@ External scheduler (retired) ──> GET /api/poll (Bearer POLL_SECRET)
   (`FT`, `1H`, …) so the frontend stayed unchanged through the API migration.
 - xG is derived from each keeper's xGC (= the opponent's xG) and only stored when
   both sides resolve — see `expectedGoalsByTeam`.
-- Scoring rules live in `lib/poller/scoring.ts`. If you change them, mirror the
-  numbers in `app/scoring-info.tsx` (the "How scoring works" panel).
+- The scoring panel and calculations share the rules in `lib/poller/scoring.ts`.
+
+### Data boundaries
+
+Server components read through [the archive queries](lib/archive.ts) using
+explicit columns and the anonymous client. A missing match returns a 404.
+Query failures reach the retry screen. Regenerate [database types](lib/database.types.ts)
+from the public schema with Supabase after schema changes. Zod validates JSON
+breakdowns and match statistics at runtime. [Awards](lib/awards.ts) are derived
+without database access.
+
+The retired poller validates provider payloads in [contracts](lib/poller/contracts.ts).
+Its coordinator maps teams and passes data to [pure calculations](lib/poller/calculate.ts).
+The [repository](lib/poller/repository.ts) handles privileged database operations.
+Errors stop the workflow. Separate API calls can commit independently, so a failed
+cycle may leave partial updates. Keep polling and write scripts disabled on the archive.
 
 ## Environment variables
 
@@ -114,10 +128,9 @@ hosted credentials, never polls ESPN and never applies migrations. Only the
 build receives placeholder public configuration. Use the environment variables
 above for a working local dashboard.
 
-[ESLint's baseline](eslint-suppressions.json) records existing explicit
-`any` and React hook findings per file and rule. New files receive full checks.
-Counts cannot increase without failing lint. When fixing existing findings,
-run `npx eslint . --prune-suppressions` and review the reduced baseline.
+[Backend tests](tests/backend.test.ts) cover calculations, awards, provider
+validation and mocked archive reads. ESLint checks application code and
+scripts without a suppression file.
 
 ## Scripts
 

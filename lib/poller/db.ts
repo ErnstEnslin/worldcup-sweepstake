@@ -1,3 +1,4 @@
+import type { Database } from "../database.types";
 // lib/poller/db.ts
 import { createClient } from "@supabase/supabase-js";
 
@@ -9,4 +10,4 @@ if (!url || !key)
 
 // service_role bypasses RLS — this client can WRITE. It only ever runs
 // server-side (in /api/poll or the local scripts), never in the browser.
-export const db = createClient(url, key, { auth: { persistSession: false } });
+export const db = createClient<Database>(url, key, { auth: { persistSession: false } });

@@ -1,6 +1,8 @@
 // app/matches/[id]/page.tsx
 import Link from "next/link";
-import { supabase } from "@/lib/supabase";
+import { getMatch, type MatchDetail } from "@/lib/archive";
+type EventRow = MatchDetail["events"][number];
+type TimelineEvent = ReturnType<typeof classify>;
 import AutoRefresh from "../../auto-refresh";
 
 export const revalidate = 0;
@@ -37,23 +39,10 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const matchId = Number(id);
 
-  const [matchRes, evRes, statRes, teamsRes] = await Promise.all([
-    supabase.from("matches").select("*").eq("id", matchId).maybeSingle(),
-    supabase.from("match_events").select("*").eq("match_id", matchId).order("minute", { ascending: true }),
-    supabase.from("match_stats").select("*").eq("match_id", matchId),
-    supabase.from("teams").select("id, name, flag"),
-  ]);
-
-  const m: any = matchRes.data;
-  if (!m) return <div className="panel p-8 text-center" style={{ color: "var(--muted)" }}>Match not found. <Link href="/matches" className="underline">Back to matches</Link></div>;
-
-  const teams = teamsRes.data ?? [];
-  const name = new Map(teams.map((t: any) => [t.id, t.name]));
-  const flag = new Map(teams.map((t: any) => [t.id, t.flag]));
-  const events: any[] = evRes.data ?? [];
-  const stats: any[] = statRes.data ?? [];
-
-  const live = LIVE_SET.has(m.status), fin = FIN_SET.has(m.status), played = live || fin;
+  const detail = await getMatch(matchId);
+  if (!detail) return <div className="panel p-8 text-center" style={{ color: "var(--muted)" }}>Match not found. <Link href="/matches" className="underline">Back to matches</Link></div>;
+  const { match: m, events, stats, teamName: name, teamFlag: flag } = detail;
+  const live = LIVE_SET.has(m.status ?? ""), fin = FIN_SET.has(m.status ?? ""), played = live || fin;
   const homeId = m.home_team_id, awayId = m.away_team_id;
 
   return (
@@ -70,11 +59,11 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
           <TeamBig flag={flag.get(homeId)} name={name.get(homeId) ?? "?"} />
           <div className="text-center">
             {played
-              ? <div className="font-display text-4xl tnum">{m.home_goals ?? 0}<span className="opacity-40 mx-1">–</span>{m.away_goals ?? 0}</div>
+              ? <div className="font-display text-4xl tnum">{m.home_goals ?? "—"}<span className="opacity-40 mx-1">–</span>{m.away_goals ?? "—"}</div>
               : <div className="font-display text-2xl" style={{ color: "var(--muted)" }}>vs</div>}
             <div className="text-xs mt-2 flex items-center justify-center gap-1.5" style={{ color: live ? "#ef4444" : "var(--muted)" }}>
               {live && <span className="w-1.5 h-1.5 rounded-full animate-pulse inline-block" style={{ background: "#ef4444" }} />}
-              {live ? (LIVE_LABEL[m.status] ?? "Live") : fin ? (m.status === "PEN" ? "Full time (pens)" : m.status === "AET" ? "After extra time" : "Full time") : "Not started"}
+              {live ? (LIVE_LABEL[m.status ?? ""] ?? "Live") : fin ? (m.status === "PEN" ? "Full time (pens)" : m.status === "AET" ? "After extra time" : "Full time") : "Not started"}
             </div>
           </div>
           <TeamBig flag={flag.get(awayId)} name={name.get(awayId) ?? "?"} />
@@ -116,7 +105,7 @@ function TeamBig({ flag, name }: { flag?: string; name: string }) {
 const HOME_C = "#2563eb", AWAY_C = "#d946ef", GOAL_C = "#16a34a", YEL_C = "#eab308", RED_C = "#ef4444", MISS_C = "#9ca3af";
 
 // classify a raw match_events row once, resolving own-goal ownership
-function classify(e: any, homeId: number) {
+function classify(e: EventRow, homeId: number | null) {
   const isGoal = e.type === "Goal";
   const isCard = e.type === "Card";
   const isSub = e.type === "Substitution";
@@ -131,7 +120,7 @@ function classify(e: any, homeId: number) {
 }
 
 function Timeline({ events, homeId, homeName, awayName }: {
-  events: any[]; homeId: number; homeName: string; awayName: string;
+  events: EventRow[]; homeId: number | null; homeName: string; awayName: string;
 }) {
   const evs = events.map((e) => classify(e, homeId)).sort((a, b) => a.min - b.min);
   const goals = evs.filter((e) => e.isGoal);
@@ -151,16 +140,15 @@ function Timeline({ events, homeId, homeName, awayName }: {
     return { cx: x(g.min), h, a, home: g.scoringHome, min: g.min, player: g.player, isOG: g.isOG, isPen: g.isPen };
   });
   // lift score labels that would collide with the previous one
-  let lastLbl = -Infinity, high = false;
-  const railLabelY = rail.map((r) => {
-    high = r.cx - lastLbl < 64 ? !high : false;
-    lastLbl = r.cx;
-    return high ? 28 : 44;
-  });
+  const railLabelY: number[] = [];
+  for (const [i, goal] of rail.entries()) {
+    const close = i > 0 && goal.cx - rail[i - 1].cx < 64;
+    railLabelY.push(close && railLabelY[i - 1] !== 28 ? 28 : 44);
+  }
 
   // --- event track: pack each lane left→right so markers never overlap ---
   const GAP = 22;
-  const packLane = (items: any[]) => {
+  const packLane = (items: TimelineEvent[]) => {
     let prev = -Infinity;
     return items.map((e) => {
       const cx = Math.max(x(e.min), prev + GAP);
@@ -175,7 +163,7 @@ function Timeline({ events, homeId, homeName, awayName }: {
   for (let t = 0; t <= axisMax; t += 15) ticks.push(t);
   const stoppages = [45, 90, 105, 120].filter((t) => t < axisMax);
 
-  const marker = (item: any, laneY: number, keyPrefix: string, i: number) => {
+  const marker = (item: (typeof homeLane)[number], laneY: number, keyPrefix: string, i: number) => {
     const { e, cx } = item;
     const title = `${label(e)} — ${e.player ?? "?"}`;
     if (e.isGoal) {
@@ -302,13 +290,13 @@ function Timeline({ events, homeId, homeName, awayName }: {
 }
 
 // emoji icon + human label for an event (used by the feed and marker tooltips)
-function icon(e: any): string {
+function icon(e: TimelineEvent): string {
   if (e.isGoal) return "⚽";
   if (e.isSub) return "🔄";
   if (e.isPenMiss) return "❌";
   return e.isRed ? "🟥" : "🟨";
 }
-function label(e: any): string {
+function label(e: TimelineEvent): string {
   const m = `${e.minute ?? 0}${e.extra ? `+${e.extra}` : ""}'`;
   if (e.isGoal) return `${m} Goal${e.isOG ? " (own goal)" : e.isPen ? " (penalty)" : ""}`;
   if (e.isSub) return `${m} Substitution`;
@@ -316,11 +304,11 @@ function label(e: any): string {
   return `${m} ${e.isRed ? "Red card" : "Yellow card"}`;
 }
 
-function StatsPanel({ stats, homeId, awayId }: { stats: any[]; homeId: number; awayId: number }) {
+function StatsPanel({ stats, homeId, awayId }: { stats: MatchDetail["stats"]; homeId: number | null; awayId: number | null }) {
   const home = stats.find((s) => s.team_id === homeId)?.stats ?? {};
   const away = stats.find((s) => s.team_id === awayId)?.stats ?? {};
-  const num = (v: any) => (v == null ? 0 : parseFloat(String(v).replace("%", "")) || 0);
-  const disp = (v: any) => (v == null ? "0" : String(v));
+  const num = (v: unknown) => (v == null ? 0 : parseFloat(String(v).replace("%", "")) || 0);
+  const disp = (v: unknown) => (v == null ? "—" : String(v));
 
   // any stat not assigned to a group falls into a final "Other" section
   const known = new Set(STAT_GROUPS.flatMap((g) => g.keys));
@@ -329,7 +317,7 @@ function StatsPanel({ stats, homeId, awayId }: { stats: any[]; homeId: number; a
 
   const StatRow = (k: string) => {
     const hv = num(home[k]), av = num(away[k]), tot = hv + av;
-    const showBar = hv >= 0 && av >= 0 && tot > 0;
+    const showBar = home[k] != null && away[k] != null && hv >= 0 && av >= 0 && tot > 0;
     const hpct = showBar ? (hv / tot) * 100 : 50;
     return (
       <div key={k}>

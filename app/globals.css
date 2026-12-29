@@ -88,3 +88,5 @@ html, body {
   .rise { animation: none; }
   html, body { transition: none; }
 }
+/* Use the same root class as the pre-hydration theme script. */
+html:not(.dark) .theme-sun, html.dark .theme-moon { display: none; }

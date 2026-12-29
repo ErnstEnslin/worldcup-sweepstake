@@ -10,7 +10,7 @@ import { runPoll } from "../lib/poller";
 
 (async () => {
   for (let i = 1; i <= 40; i++) {
-    const r: any = await runPoll();
+    const r = await runPoll();
     console.log(`run ${i}:`, r);
 
     if (r.polled === false) break; // nothing left to do (activityDue false)

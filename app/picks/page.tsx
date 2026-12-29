@@ -1,39 +1,19 @@
 // app/picks/page.tsx
-import { supabase } from "@/lib/supabase";
+import { getTeams } from "@/lib/archive";
 
 // Keep participant labels out of pre-rendered build artefacts.
 export const revalidate = 0;
 
-type TeamStats = Partial<Record<
-  "played" | "wins" | "draws" | "losses" | "goals_for" | "goals_against" | "red_cards" | "points",
-  number | null
->>;
-
-// The public player relation exposes only the label needed for this page.
-type PublicTeam = {
-  name: string;
-  flag: string | null;
-  grp: string | null;
-  pot: number | null;
-  team_stats: TeamStats | TeamStats[] | null;
-  picks: { players: { name: string } | null }[];
-};
-
 export default async function PicksPage() {
-  const { data } = await supabase
-    .from("teams")
-    .select("name, flag, grp, pot, team_stats(played, wins, draws, losses, goals_for, goals_against, red_cards, points), picks(players(name))")
-    .overrideTypes<PublicTeam[], { merge: false }>();
-
-  const rows = (data ?? []).map((t) => {
-    const st = Array.isArray(t.team_stats) ? t.team_stats[0] : t.team_stats;
-    const s = st ?? {};
+  const data = await getTeams();
+  const rows = data.map(t => {
+    const s = t.team_stats;
     const owners = (t.picks ?? []).map((p) => p.players?.name).filter(Boolean);
-    return { ...t, st: s, gd: (s.goals_for ?? 0) - (s.goals_against ?? 0), owner: owners.length ? owners.join(", ") : "—" };
+    return { ...t, st: s, gd: (s?.goals_for ?? 0) - (s?.goals_against ?? 0), owner: owners.length ? owners.join(", ") : "—" };
   });
 
   rows.sort((a, b) => {
-    const pts = (b.st.points ?? 0) - (a.st.points ?? 0);          // points, high → low
+    const pts = (b.st?.points ?? 0) - (a.st?.points ?? 0);          // points, high → low
     if (pts !== 0) return pts;
     if (b.gd !== a.gd) return b.gd - a.gd;                         // goal difference, high → low
     const grp = String(a.grp ?? "").localeCompare(String(b.grp ?? "")); // group A → L
@@ -77,14 +57,14 @@ export default async function PicksPage() {
                   </span>
                 </td>
                 <td className="px-3 py-2" style={{ color: "var(--muted)" }}>{r.owner}</td>
-                <td className="px-3 py-2 text-center tnum">{r.st.played ?? 0}</td>
-                <td className="px-3 py-2 text-center tnum">{r.st.wins ?? 0}-{r.st.draws ?? 0}-{r.st.losses ?? 0}</td>
-                <td className="px-3 py-2 text-center tnum">{r.st.goals_for ?? 0}-{r.st.goals_against ?? 0}</td>
+                <td className="px-3 py-2 text-center tnum">{r.st?.played ?? 0}</td>
+                <td className="px-3 py-2 text-center tnum">{r.st?.wins ?? 0}-{r.st?.draws ?? 0}-{r.st?.losses ?? 0}</td>
+                <td className="px-3 py-2 text-center tnum">{r.st?.goals_for ?? 0}-{r.st?.goals_against ?? 0}</td>
                 <td className="px-3 py-2 text-center tnum font-semibold" style={{ color: r.gd > 0 ? "#2e9e5b" : r.gd < 0 ? "#d9544d" : "var(--muted)" }}>
                   {r.gd > 0 ? `+${r.gd}` : r.gd}
                 </td>
-                <td className="px-3 py-2 text-center tnum">{r.st.red_cards ?? 0}</td>
-                <td className="px-3 py-2 text-right font-display tnum" style={{ color: "var(--accent)" }}>{r.st.points ?? 0}</td>
+                <td className="px-3 py-2 text-center tnum">{r.st?.red_cards ?? 0}</td>
+                <td className="px-3 py-2 text-right font-display tnum" style={{ color: "var(--accent)" }}>{r.st?.points ?? 0}</td>
               </tr>
             ))}
           </tbody>

@@ -40,13 +40,14 @@ const MANUAL: Record<number, number> = {
   for (const ev of events) {
     for (const c of ev.competitions?.[0]?.competitors ?? []) {
       const t = c.team;
-      if (t?.id) espnTeams.set(Number(t.id), { name: t.displayName ?? t.name, abbr: t.abbreviation ?? "" });
+      const name = t?.displayName ?? t?.name;
+      if (t?.id && name) espnTeams.set(Number(t.id), { name, abbr: t.abbreviation ?? "" });
     }
   }
   const espnByNorm = new Map<string, number>();
   for (const [id, t] of espnTeams) espnByNorm.set(norm(t.name), id);
 
-  const { data: ours } = await db.from("teams").select("id, name");
+  const { data: ours } = await db.from("teams").select("id, name").throwOnError();
   const updates: { id: number; espn_id: number }[] = [];
   const unmatched: { id: number; name: string }[] = [];
 
@@ -60,7 +61,7 @@ const MANUAL: Record<number, number> = {
   }
 
   for (const u of updates) {
-    await db.from("teams").update({ espn_id: u.espn_id }).eq("id", u.id);
+    await db.from("teams").update({ espn_id: u.espn_id }).eq("id", u.id).throwOnError();
   }
 
   console.log(`\nMatched ${updates.length}/${(ours ?? []).length} teams.`);

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { supabase } from "@/lib/supabase";
+import { getMatches, type Match } from "@/lib/archive";
+type Fixture = Match & { dt: Date };
 import AutoRefresh from "../auto-refresh";
 
 export const revalidate = 0;
@@ -10,26 +11,13 @@ const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa
 const dayLabel = (d: Date) => new Intl.DateTimeFormat("en-ZA", { timeZone: "Africa/Johannesburg", weekday: "long", day: "numeric", month: "long" }).format(d);
 const fmtTime = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Johannesburg", hour: "2-digit", minute: "2-digit" }).format(d);
 
-async function getData() {
-  const [matchesRes, teamsRes] = await Promise.all([
-    supabase.from("matches").select("id, round, kickoff, status, home_team_id, away_team_id, home_goals, away_goals, winner_team_id"),
-    supabase.from("teams").select("id, name, flag"),
-  ]);
-  const teams = teamsRes.data ?? [];
-  return {
-    matches: matchesRes.data ?? [],
-    teamName: new Map(teams.map((t: any) => [t.id, t.name])),
-    teamFlag: new Map(teams.map((t: any) => [t.id, t.flag])),
-  };
-}
-
 export default async function MatchesPage() {
-  const { matches, teamName, teamFlag } = await getData();
-  const enriched = (matches as any[]).filter((m) => m.kickoff).map((m) => ({ ...m, dt: new Date(m.kickoff) }));
-  const upcoming = enriched.filter((m) => !FIN_SET.has(m.status)).sort((a, b) => a.dt - b.dt);
-  const results = enriched.filter((m) => FIN_SET.has(m.status)).sort((a, b) => b.dt - a.dt);
+  const { matches, teamName, teamFlag } = await getMatches();
+  const enriched = matches.filter((m): m is Match & { kickoff: string } => !!m.kickoff).map((m) => ({ ...m, dt: new Date(m.kickoff) }));
+  const upcoming = enriched.filter((m) => !FIN_SET.has(m.status ?? "")).sort((a, b) => a.dt.getTime() - b.dt.getTime());
+  const results = enriched.filter((m) => FIN_SET.has(m.status ?? "")).sort((a, b) => b.dt.getTime() - a.dt.getTime());
 
-  const hasLive = enriched.some((m) => LIVE_SET.has(m.status));
+  const hasLive = enriched.some((m) => LIVE_SET.has(m.status ?? ""));
 
   return (
     <div className="space-y-12">
@@ -47,10 +35,10 @@ export default async function MatchesPage() {
 }
 
 function MatchList({ matches, teamName, teamFlag, empty }: {
-  matches: any[]; teamName: Map<number, string>; teamFlag: Map<number, string>; empty: string;
+  matches: Fixture[]; teamName: Map<number | null, string>; teamFlag: Map<number | null, string | undefined>; empty: string;
 }) {
   if (!matches.length) return <div className="panel p-6 text-sm" style={{ color: "var(--muted)" }}>{empty}</div>;
-  const groups: { key: string; label: string; items: any[] }[] = [];
+  const groups: { key: string; label: string; items: Fixture[] }[] = [];
   for (const m of matches) {
     const k = dayKey(m.dt);
     let g = groups.find((x) => x.key === k);
@@ -64,7 +52,7 @@ function MatchList({ matches, teamName, teamFlag, empty }: {
           <div className="text-xs uppercase tracking-wider mb-2" style={{ color: "var(--muted)" }}>{g.label}</div>
           <div className="panel overflow-hidden">
             {g.items.map((m) => {
-              const live = LIVE_SET.has(m.status), fin = FIN_SET.has(m.status), played = live || fin;
+              const live = LIVE_SET.has(m.status ?? ""), fin = FIN_SET.has(m.status ?? ""), played = live || fin;
               const status = live ? "LIVE" : fin ? (m.status === "PEN" ? "FT (pens)" : m.status === "AET" ? "AET" : "FT") : fmtTime(m.dt);
               return (
                 <Link key={m.id} href={`/matches/${m.id}`} className="flex items-center gap-3 px-4 py-3 hover:opacity-90" style={{ borderTop: "1px solid var(--border)" }}>
