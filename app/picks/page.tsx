@@ -1,21 +1,38 @@
 // app/picks/page.tsx
 import { supabase } from "@/lib/supabase";
 
-export const revalidate = 60;
+// Keep participant labels out of pre-rendered build artefacts.
+export const revalidate = 0;
+
+type TeamStats = Partial<Record<
+  "played" | "wins" | "draws" | "losses" | "goals_for" | "goals_against" | "red_cards" | "points",
+  number | null
+>>;
+
+// The public player relation exposes only the label needed for this page.
+type PublicTeam = {
+  name: string;
+  flag: string | null;
+  grp: string | null;
+  pot: number | null;
+  team_stats: TeamStats | TeamStats[] | null;
+  picks: { players: { name: string } | null }[];
+};
 
 export default async function PicksPage() {
   const { data } = await supabase
     .from("teams")
-    .select("name, flag, grp, pot, team_stats(played, wins, draws, losses, goals_for, goals_against, red_cards, points), picks(players(name))");
+    .select("name, flag, grp, pot, team_stats(played, wins, draws, losses, goals_for, goals_against, red_cards, points), picks(players(name))")
+    .overrideTypes<PublicTeam[], { merge: false }>();
 
-  const rows = (data ?? []).map((t: any) => {
+  const rows = (data ?? []).map((t) => {
     const st = Array.isArray(t.team_stats) ? t.team_stats[0] : t.team_stats;
     const s = st ?? {};
-    const owners = (t.picks ?? []).map((p: any) => p.players?.name).filter(Boolean);
+    const owners = (t.picks ?? []).map((p) => p.players?.name).filter(Boolean);
     return { ...t, st: s, gd: (s.goals_for ?? 0) - (s.goals_against ?? 0), owner: owners.length ? owners.join(", ") : "—" };
   });
 
-  rows.sort((a: any, b: any) => {
+  rows.sort((a, b) => {
     const pts = (b.st.points ?? 0) - (a.st.points ?? 0);          // points, high → low
     if (pts !== 0) return pts;
     if (b.gd !== a.gd) return b.gd - a.gd;                         // goal difference, high → low
@@ -44,7 +61,7 @@ export default async function PicksPage() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r: any, i: number) => (
+            {rows.map((r, i: number) => (
               <tr key={i} className="lb-row" style={{ borderTop: "1px solid var(--border)" }}>
                 <td className="px-3 py-2 text-center">
                   <span className="inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: "var(--panel-2)", border: "1px solid var(--border)" }}>{r.pot ?? "—"}</span>

@@ -2,14 +2,14 @@
 
 Live leaderboard for a 22-player office sweepstake. Each player drafted four teams
 (one per pot); teams earn points for results and knockout progress, multiplied by
-their pot, and the site tracks everything live during the tournament.
+their pot, and the site preserves the final tournament results.
 
 **Stack:** Next.js (App Router) · Supabase (Postgres) · Vercel · ESPN's unofficial API.
 
 ## How it works
 
 ```
-Vercel Cron ──> GET /api/poll (Bearer POLL_SECRET)
+External scheduler (retired) ──> GET /api/poll (Bearer POLL_SECRET)
                    │ lib/poller/index.ts
                    │  1. sweep ESPN scoreboard (one call, whole tournament window)
                    │  2. per finished match: summary fetch → events, box-score stats, xG
@@ -33,8 +33,34 @@ Vercel Cron ──> GET /api/poll (Bearer POLL_SECRET)
 | `NEXT_PUBLIC_SUPABASE_URL` | frontend + poller | project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | frontend | read-only via RLS |
 | `SUPABASE_SERVICE_ROLE_KEY` | poller/scripts | write access, server-only |
-| `POLL_SECRET` | `/api/poll` | bearer token the cron sends |
+| `POLL_SECRET` | `/api/poll` | historical scheduler token, leave unset for the archive |
 | `API_FOOTBALL_KEY` | `scripts/seed.ts` only | legacy — one-time seeding, not needed at runtime |
+
+## Archive privacy
+
+The external scheduler is retired. The poll endpoint requires a non-empty
+server-side secret. Leave it unset for the archive. Public reads need only
+the project URL and anonymous key. Never put privileged credentials in a
+preview or browser bundle.
+
+[Archive privacy migration](supabase/migrations/20261229000100_archive_privacy.sql)
+is a separate database operation. Merging this branch does not run it.
+
+1. Verify a restricted, encrypted backup of the original results and its recovery key.
+   Keep both outside Git. Confirm 22 participants, 88 picks and 22 standings.
+2. After owner approval, apply the migration once in the sweepstake project.
+   The transaction randomly replaces names with football aliases. It leaves IDs,
+   scores, selections and RLS policies intact. Replaying preserves existing aliases.
+3. Check the leaderboard, awards and Teams page against the original totals.
+   Confirm anonymous and authenticated roles can read player IDs and aliases
+   but cannot read combination signatures or creation times. Check write and
+   sequence privileges through the catalogue. Never test mutations on the archive.
+4. Review cached pages and historical deployments separately. Picks and ranks
+   can identify participants to people who know the competition. Treat the
+   archive as pseudonymised. A code rollback cannot restore original names.
+
+Grants are scoped to existing archive tables and sequences. Review privileges
+explicitly for future objects because default grants can be broader.
 
 ## Scripts
 
