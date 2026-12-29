@@ -100,3 +100,9 @@ export function computeTeamPoints(
   const mult = (pot != null ? SCORING.potMultiplier[pot] : 1) ?? 1;
   return Math.round(p * mult);
 }
+
+/** The shootout winner advances but the recorded score determines points. */
+export function matchResult(scored: number, conceded: number): "win" | "draw" | "loss" {
+  if (scored === conceded) return "draw";
+  return scored > conceded ? "win" : "loss";
+}

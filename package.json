@@ -6,13 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint . --max-warnings 0",
     "seed": "tsx --env-file=.env.local scripts/seed.ts",
     "poll": "tsx --env-file=.env.local scripts/poll.ts",
     "espn:map": "tsx --env-file=.env.local scripts/espn-map.ts",
     "espn:backfill": "tsx --env-file=.env.local scripts/espn-backfill.ts",
     "espn:xg-probe": "tsx --env-file=.env.local scripts/espn-xg-probe.ts",
-    "test:db": "node --test tests/archive-integrity.test.mjs"
+    "test:db": "node --test tests/archive-integrity.test.mjs",
+    "test": "tsx --test tests/archive.test.ts",
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.0",

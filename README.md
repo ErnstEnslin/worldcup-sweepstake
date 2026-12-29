@@ -92,6 +92,33 @@ If any step fails, PostgreSQL rolls back the entire statement. After success,
 repeat the preflight and compare the leaderboard and match totals with the backup.
 Reverting the app does not revert constraints.
 
+## Continuous integration
+
+[CI](.github/workflows/ci.yml) runs on pull requests targeting main and pushes
+to main. The Ubuntu runner has read-only repository access. It caches npm
+downloads and installs the lockfile with Node 24. Reproduce the checks with:
+
+```sh
+npm ci
+npm run lint
+npm run typecheck
+npm test
+npm run test:db
+npm run build
+```
+
+[Regression tests](tests/archive.test.ts) exercise scoring and shared ranks,
+ESPN transformations and rejection of unauthorised polling requests. The
+database tests use an isolated in-memory PostgreSQL instance. CI uses no
+hosted credentials, never polls ESPN and never applies migrations. Only the
+build receives placeholder public configuration. Use the environment variables
+above for a working local dashboard.
+
+[ESLint's baseline](eslint-suppressions.json) records existing explicit
+`any` and React hook findings per file and rule. New files receive full checks.
+Counts cannot increase without failing lint. When fixing existing findings,
+run `npx eslint . --prune-suppressions` and review the reduced baseline.
+
 ## Scripts
 
 ```bash

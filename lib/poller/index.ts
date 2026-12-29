@@ -8,7 +8,7 @@ import {
   FINISHED, LIVE, STATS_FETCH_CAP, SUMMARY_DELAY_MS,
   PRE_KICKOFF_MIN, POST_KICKOFF_HRS,
 } from "./config";
-import { normalizeRound, furthestStage, computeTeamPoints } from "./scoring";
+import { normalizeRound, furthestStage, computeTeamPoints, matchResult } from "./scoring";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const utcDay = (iso: string) => iso.slice(0, 10);               // "2026-06-11"
@@ -272,7 +272,10 @@ async function recomputeTeamStats() {
       if (mine == null || opp == null) continue;
 
       played++; gf += mine; ga += opp;
-      if (mine > opp) wins++; else if (mine < opp) losses++; else draws++;
+      const result = matchResult(mine, opp);
+      if (result === "win") wins++;
+      else if (result === "loss") losses++;
+      else draws++;
       if (opp === 0) cs++;
       yc += (home ? m.home_yellow : m.away_yellow) ?? 0;
       rc += (home ? m.home_red : m.away_red) ?? 0;
