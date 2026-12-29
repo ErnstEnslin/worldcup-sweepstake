@@ -1,4 +1,5 @@
 // app/page.tsx
+import { competitionRanks } from "@/lib/standings";
 import type { ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import ScoringInfo from "./scoring-info";
@@ -133,11 +134,7 @@ export default async function Page() {
   const rankColor = (i: number) =>
     i === 0 ? "var(--gold-bright)" : i === 1 ? "var(--silver)" : i === 2 ? "var(--bronze)" : "var(--muted)";
 
-  // standard competition ranking: equal points share a rank (1, 1, 3, ...)
-  const ranks: number[] = [];
-  (standings as any[]).forEach((s, i) => {
-    ranks.push(i > 0 && s.total_points === (standings as any[])[i - 1].total_points ? ranks[i - 1] : i + 1);
-  });
+  const ranks = competitionRanks(standings.map((row) => row.total_points));
 
   return (
     <div className="space-y-12">

@@ -85,7 +85,7 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
       <section className="rise">
         <h2 className="font-display text-lg mb-3" style={{ color: "var(--accent)" }}>Timeline</h2>
         {played && events.length
-          ? <Timeline events={events} homeId={homeId} awayId={awayId} homeName={name.get(homeId) ?? "Home"} awayName={name.get(awayId) ?? "Away"} />
+          ? <Timeline events={events} homeId={homeId} homeName={name.get(homeId) ?? "Home"} awayName={name.get(awayId) ?? "Away"} />
           : <div className="panel p-6 text-sm" style={{ color: "var(--muted)" }}>{played ? "No event data yet — it appears after the next poll." : "Match hasn't started."}</div>}
       </section>
 
@@ -130,8 +130,8 @@ function classify(e: any, homeId: number) {
   return { ...e, isGoal, isCard, isSub, isPenMiss, isOG, isPen, isRed, teamIsHome, scoringHome, min };
 }
 
-function Timeline({ events, homeId, awayId, homeName, awayName }: {
-  events: any[]; homeId: number; awayId: number; homeName: string; awayName: string;
+function Timeline({ events, homeId, homeName, awayName }: {
+  events: any[]; homeId: number; homeName: string; awayName: string;
 }) {
   const evs = events.map((e) => classify(e, homeId)).sort((a, b) => a.min - b.min);
   const goals = evs.filter((e) => e.isGoal);

@@ -12,10 +12,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    "lib/poller/**",
-    "app/api/poll/**",
-    "scripts/**",
-    "app/**"
   ]),
 ]);
 
