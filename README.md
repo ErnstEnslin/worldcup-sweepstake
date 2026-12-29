@@ -62,6 +62,36 @@ is a separate database operation. Merging this branch does not run it.
 Grants are scoped to existing archive tables and sequences. Review privileges
 explicitly for future objects because default grants can be broader.
 
+## Archive integrity
+
+The [integrity migration](supabase/migrations/20261229172228_archive_integrity.sql) targets the existing 2026 schema.
+It requires the original picks foreign key, player/pot uniqueness and ESPN event
+index. The migrations in this repository are incremental and do not create a
+fresh database.
+
+- Assigned pots range from 1 to 4. Each player can pick a team only once.
+  The composite foreign key keeps each selection in its team's assigned pot.
+  A team without a pot cannot be picked. Deleting a team still cascades to its picks.
+- Known opponents must differ. A recorded winner must be one of them, including
+  when a shootout follows a draw. Recorded goals and cards cannot be negative.
+- ESPN event IDs are unique when present. The unique constraint replaces the
+  existing lookup index. Unknown IDs and unrecorded statistics may stay null.
+
+Run `npm ci` and `npm run test:db` with Node 24. The [local tests](tests/archive-integrity.test.mjs)
+use PGlite, a synthetic subset of the original schema and no hosted credentials.
+They cover valid history, invalid writes, cascading deletes and transaction rollback.
+
+### Applying the migration
+
+Merging or previewing the app does not apply SQL. Before an approved rollout,
+verify a fresh private backup and run the [read-only preflight](supabase/checks/archive-integrity.sql).
+Expect 48 teams, 88 picks and 104 matches with zero discrepancies. Review any
+difference before continuing. Apply the integrity migration once in a quiet
+window because constraint validation locks tables. It performs no data updates.
+If any step fails, PostgreSQL rolls back the entire statement. After success,
+repeat the preflight and compare the leaderboard and match totals with the backup.
+Reverting the app does not revert constraints.
+
 ## Scripts
 
 ```bash

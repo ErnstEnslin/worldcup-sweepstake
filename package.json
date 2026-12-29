@@ -2,7 +2,6 @@
   "name": "worldcup-sweepstake",
   "version": "0.1.0",
   "private": true,
-  
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -12,7 +11,8 @@
     "poll": "tsx --env-file=.env.local scripts/poll.ts",
     "espn:map": "tsx --env-file=.env.local scripts/espn-map.ts",
     "espn:backfill": "tsx --env-file=.env.local scripts/espn-backfill.ts",
-    "espn:xg-probe": "tsx --env-file=.env.local scripts/espn-xg-probe.ts"
+    "espn:xg-probe": "tsx --env-file=.env.local scripts/espn-xg-probe.ts",
+    "test:db": "node --test tests/archive-integrity.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.0",
@@ -21,6 +21,7 @@
     "react-dom": "19.2.4"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

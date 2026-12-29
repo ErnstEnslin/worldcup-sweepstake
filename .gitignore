@@ -42,3 +42,5 @@ next-env.d.ts
 
 # poller
 poller/.env
+# Local Supabase CLI state
+supabase/.temp/
