@@ -1,3 +1,8 @@
+import type { TablesInsert } from "../database.types";
+import {
+  scoreboard, summary, type Status, type Statistic, type EventDetail,
+  type LeaderBlock, type ExpectedGoalsInput,
+} from "./contracts";
 // lib/poller/espn.ts
 //
 // The ESPN adapter. It fetches from ESPN's unofficial public API and maps every
@@ -15,7 +20,7 @@ import {
 // response / logs.
 export let lastNote: string | null = null;
 
-async function getJson(url: string): Promise<any> {
+async function getJson(url: string): Promise<unknown> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 15_000);
   try {
@@ -36,22 +41,22 @@ async function getJson(url: string): Promise<any> {
 }
 
 // One call → every fixture (scheduled / live / finished) with inline events.
-export async function getScoreboard(): Promise<any[]> {
+export async function getScoreboard() {
   const url = `${ESPN_SCOREBOARD}?limit=300&dates=${TOURNAMENT_FROM}-${TOURNAMENT_TO}`;
-  const json = await getJson(url);
+  const json = scoreboard.parse(await getJson(url));
   lastNote = `espn scoreboard ok (${json.events?.length ?? 0} events)`;
   return json.events ?? [];
 }
 
 // Per-match rich box score (used only for finished matches).
-export async function getSummary(espnEventId: number | string): Promise<any> {
-  return getJson(`${ESPN_SUMMARY}?event=${espnEventId}`);
+export async function getSummary(espnEventId: number | string) {
+  return summary.parse(await getJson(`${ESPN_SUMMARY}?event=${espnEventId}`));
 }
 
 // ---- status: ESPN state/name  ->  our API-Football-style short code ----
-export function espnStatus(status: any): string {
-  const state = status?.type?.state as string | undefined;   // "pre" | "in" | "post"
-  const name = (status?.type?.name ?? "") as string;         // e.g. STATUS_SECOND_HALF
+export function espnStatus(status: Status | undefined): string {
+  const state = status?.type?.state;   // "pre" | "in" | "post"
+  const name = (status?.type?.name ?? "");         // e.g. STATUS_SECOND_HALF
   const detail = ((status?.type?.detail ?? "") as string).toLowerCase();
 
   if (state === "pre") return "NS";
@@ -87,7 +92,7 @@ export function parseClock(dv: string | null | undefined): { minute: number | nu
 }
 
 // A boxscore team's statistics[] array -> { name: numericValue }
-function statMap(arr: any[]): Record<string, number> {
+function statMap(arr: Statistic[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const s of arr ?? []) {
     const v = parseFloat(String(s.displayValue).replace("%", ""));
@@ -100,7 +105,7 @@ const nz = (v: number | undefined) => (v == null || Number.isNaN(v) ? 0 : v);
 
 // Build the jsonb stored in match_stats.stats, keyed to the SAME strings the
 // detail page already renders (+ the richer ESPN-only rows).
-export function mapTeamStats(teamStatsArr: any[]): Record<string, string> {
+export function mapTeamStats(teamStatsArr: Statistic[]): Record<string, string> {
   const s = statMap(teamStatsArr);
   const totalShots = nz(s.totalShots);
   const onTarget = nz(s.shotsOnTarget);
@@ -130,7 +135,7 @@ export function mapTeamStats(teamStatsArr: any[]): Record<string, string> {
 }
 
 // Per-team yellow/red counts from a boxscore team block (feeds the awards).
-export function cardCounts(teamStatsArr: any[]): { y: number; r: number } {
+export function cardCounts(teamStatsArr: Statistic[]): { y: number; r: number } {
   const s = statMap(teamStatsArr);
   return { y: nz(s.yellowCards), r: nz(s.redCards) };
 }
@@ -138,11 +143,11 @@ export function cardCounts(teamStatsArr: any[]): { y: number; r: number } {
 // ESPN details[] (goals + yellows + reds) -> match_events rows.
 // `espnToOur` maps ESPN team id -> our (API-Football) team id.
 export function mapDetailEvents(
-  details: any[],
+  details: EventDetail[],
   matchId: number,
   espnToOur: Map<number, number>,
 ) {
-  const rows: any[] = [];
+  const rows: TablesInsert<"match_events">[] = [];
   for (const d of details ?? []) {
     const text = (d.type?.text ?? "").toLowerCase();
     const isGoal = d.scoringPlay === true || text.includes("goal");
@@ -174,11 +179,11 @@ export function mapDetailEvents(
 // (they're not in the scoreboard details[]). Shootout penalties are excluded so
 // a PEN result doesn't flood the timeline. Used only for finished matches.
 export function mapKeyEvents(
-  keyEvents: any[],
+  keyEvents: EventDetail[],
   matchId: number,
   espnToOur: Map<number, number>,
 ) {
-  const rows: any[] = [];
+  const rows: TablesInsert<"match_events">[] = [];
   for (const k of keyEvents ?? []) {
     const text = (k.type?.text ?? "").toLowerCase();
     const period = (k.period?.type ?? k.period?.displayValue ?? "").toString().toLowerCase();
@@ -194,7 +199,7 @@ export function mapKeyEvents(
     const ourTeam = espnTeam != null ? espnToOur.get(espnTeam) ?? null : null;
     const { minute, extra } = parseClock(k.clock?.displayValue);
     const parts = (k.participants ?? [])
-      .map((p: any) => p?.athlete?.displayName)
+      .map((p) => p?.athlete?.displayName)
       .filter(Boolean);
 
     if (isSub) {
@@ -218,7 +223,7 @@ export function mapKeyEvents(
 // under `leaders` each side has its goalkeeper's "expected goals conceded" (xGC)
 // — the xG of every shot they faced, i.e. the OPPONENT's total xG. So a team's
 // xG = the other team's keeper xGC. Returns { espnTeamId: "1.86" }.
-function xgcFromBlock(block: any): number | null {
+function xgcFromBlock(block: LeaderBlock): number | null {
   for (const cat of block?.leaders ?? []) {
     for (const pl of cat?.leaders ?? []) {
       const m = /([\d.]+)\s*xGC/i.exec(pl?.summary ?? "");
@@ -228,12 +233,12 @@ function xgcFromBlock(block: any): number | null {
   return null;
 }
 
-export function expectedGoalsByTeam(sum: any): Record<string, string> {
+export function expectedGoalsByTeam(sum: ExpectedGoalsInput): Record<string, string> {
   const blocks = sum?.leaders ?? [];
   if (blocks.length < 2) return {};
   const boxTeams = sum?.boxscore?.teams ?? [];
-  const ids = blocks.map((b: any, i: number) => String(b?.team?.id ?? boxTeams[i]?.team?.id ?? ""));
-  const xgc = blocks.map((b: any) => xgcFromBlock(b));
+  const ids = blocks.map((b, i: number) => String(b?.team?.id ?? boxTeams[i]?.team?.id ?? ""));
+  const xgc = blocks.map((b) => xgcFromBlock(b));
 
   // a team's xG == the opponent keeper's xGC. ESPN only lists a keeper's xGC
   // when that keeper is a "leader" (made notable saves), so it's sometimes

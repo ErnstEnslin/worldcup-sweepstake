@@ -83,7 +83,7 @@ const PLAYERS_AND_PICKS: { name: string; teamIds: [number, number, number, numbe
 // ============================================================
 async function seedTeams() {
   const teamsResp = await getTeams();
-  const teams = (teamsResp.response ?? []).map((r: any) => ({
+  const teams = (teamsResp.response ?? []).map((r) => ({
     id: r.team.id, name: r.team.name, code: r.team.code, flag: r.team.logo,
   }));
 
@@ -103,16 +103,16 @@ async function seedTeams() {
   }
 
   // Upsert name/code/flag/grp only — do NOT overwrite pots on re-run.
-  const rows = teams.map((t: any) => ({
+  const rows = teams.map((t) => ({
     id: t.id, name: t.name, code: t.code, flag: t.flag,
     grp: groupOf[t.id] ?? null,
   }));
-  await db.from("teams").upsert(rows, { onConflict: "id" });
+  await db.from("teams").upsert(rows, { onConflict: "id" }).throwOnError();
 
   console.log(`\nSeeded ${rows.length} teams. Copy these IDs into POTS / PLAYERS_AND_PICKS:\n`);
   rows
-    .sort((a: any, b: any) => (a.grp ?? "").localeCompare(b.grp ?? "") || a.name.localeCompare(b.name))
-    .forEach((t: any) => console.log(`  ${String(t.id).padStart(6)}  ${t.grp ? "[" + t.grp + "] " : ""}${t.name}`));
+    .sort((a, b) => (a.grp ?? "").localeCompare(b.grp ?? "") || a.name.localeCompare(b.name))
+    .forEach((t) => console.log(`  ${String(t.id).padStart(6)}  ${t.grp ? "[" + t.grp + "] " : ""}${t.name}`));
 }
 
 // ============================================================
@@ -120,7 +120,7 @@ async function seedTeams() {
 // ============================================================
 async function applyAssignments() {
   for (const [idStr, pot] of Object.entries(POTS)) {
-    await db.from("teams").update({ pot }).eq("id", Number(idStr));
+    await db.from("teams").update({ pot }).eq("id", Number(idStr)).throwOnError();
   }
 
   const seen = new Set<string>();
@@ -136,7 +136,7 @@ async function applyAssignments() {
     const { data: player, error } = await db
       .from("players")
       .insert({ name: entry.name, combo_signature: sig })
-      .select().single();
+      .select("id").single();
     // 23505 = unique_violation: this exact combo already exists from a previous run.
     if (error || !player) {
       throw new Error(`Could not add "${entry.name}": ${error?.message ?? "insert failed"}`);
@@ -144,7 +144,7 @@ async function applyAssignments() {
     const rows = entry.teamIds.map((team_id, i) => ({
       player_id: player.id, team_id, pot: i + 1,
     }));
-    const { error: pErr } = await db.from("picks").insert(rows);
+    const { error: pErr } = await db.from("picks").insert(rows).throwOnError();
     if (pErr) throw pErr;
     console.log(`Added ${entry.name} with ${rows.length} picks.`);
   }

@@ -1,22 +1,10 @@
-// app/scoring-info.tsx
-//
-// ⬇️ Keep these three values in sync with lib/poller/scoring.ts.
-//    If you change the rules there, change them here so the explanation matches.
-const WIN = 3;
-const DRAW = 1;
-const ROUND_BONUSES: [string, number][] = [
-  ["Round of 32", 1],
-  ["Round of 16", 2],
-  ["Quarter-finals", 3],
-  ["Semi-finals", 4],
-  ["Final", 5],
-];
-const POT_MULTIPLIERS: [string, string][] = [
-  ["Pot 1", "×1"],
-  ["Pot 2", "×1.25"],
-  ["Pot 3", "×1.5"],
-  ["Pot 4", "×2"],
-];
+import { SCORING } from "@/lib/poller/scoring";
+
+const { win: WIN, draw: DRAW } = SCORING;
+const ROUND_BONUSES = Object.entries(SCORING.stageBonus);
+const POT_MULTIPLIERS = Object.entries(SCORING.potMultiplier).map(([pot, multiplier]) =>
+  [`Pot ${pot}`, `×${multiplier}`] as const
+);
 
 export default function ScoringInfo() {
   const bonusSum = ROUND_BONUSES.reduce((s, [, p]) => s + p, 0);
@@ -37,7 +25,7 @@ export default function ScoringInfo() {
           <div className="font-semibold mb-1">Each team earns</div>
           <p className="mb-4" style={{ color: "var(--muted)" }}>
             Win <strong style={{ color: "var(--text)" }}>+{WIN}</strong>,{" "}
-            Draw <strong style={{ color: "var(--text)" }}>+{DRAW}</strong>, Loss 0.
+            Draw <strong style={{ color: "var(--text)" }}>+{DRAW}</strong>, Loss {SCORING.loss}.
           </p>
 
           <div className="font-semibold mb-1">Knockout progress (cumulative)</div>
