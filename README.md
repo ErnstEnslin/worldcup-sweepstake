@@ -148,10 +148,15 @@ live, imminent (45 min before kickoff), recent (3 h after), or has unfetched sta
 
 ## Pages
 
-- `/` — leaderboard (shared ranks, per-team points chips), live/today strip, fun awards, scoring explainer
-- `/matches` — fixtures & results grouped by day (SAST)
-- `/matches/[id]` — score-progression rail, event track & feed, grouped box-score stats
-- `/picks` — every team with owners, record, GD, cards, points
+- `/` shows the final standings, individual team contributions, awards and scoring rules. The podium only appears after a completed final with three unambiguous podium places. The table retains shared ranks.
+- `/matches` features the final and groups remaining results by stage. Dates use South African Standard Time.
+- `/matches/[id]` shows score progression, events and side-by-side statistics. The Statistics link jumps past the event feed on smaller screens.
+- `/picks` lists teams, owners and records in sweepstake order. The champions banner uses the final winner independently of the points ranking.
 
-Pages render fully dynamic (`revalidate = 0`) and self-refresh in the browser —
-every 45 s while a match is live, every 5 min otherwise.
+The archive uses dynamic server rendering. Four AI-generated WebP stadium illustrations in `public/` are decorative and do not identify actual venues. The theme defaults to dark and remembers an explicit choice.
+
+## Visual checks
+
+Use the public read configuration above and run `npm run dev`. Check desktop and narrow mobile layouts in both themes. The podium plays once per tab session. Replay during the reveal should restart cleanly. Reduced motion shows the final scores immediately and hides Replay.
+
+Check 22 standings, 104 matches including the featured final, and 48 teams. Compare the extra-time final with the ten-goal third-place match. Verify the statistics jump, return link, long owner lists and keyboard navigation. These checks need no polling credentials or database writes.

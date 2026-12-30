@@ -1,11 +1,11 @@
 // app/picks/page.tsx
-import { getTeams } from "@/lib/archive";
+import { getMatches, getTeams } from "@/lib/archive";
 
 // Keep participant labels out of pre-rendered build artefacts.
 export const revalidate = 0;
 
 export default async function PicksPage() {
-  const data = await getTeams();
+  const [data, { matches }] = await Promise.all([getTeams(), getMatches()]);
   const rows = data.map(t => {
     const s = t.team_stats;
     const owners = (t.picks ?? []).map((p) => p.players?.name).filter(Boolean);
@@ -21,55 +21,34 @@ export default async function PicksPage() {
     return String(a.pot ?? "").localeCompare(String(b.pot ?? ""));    // stable final tiebreak on pot
   });
 
-  return (
-    <section className="rise">
-      <h1 className="section-title text-3xl sm:text-4xl mb-6">Teams &amp; Owners</h1>
-      <div className="panel overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left uppercase tracking-wider text-xs" style={{ background: "var(--head-bg)", color: "var(--head-text)" }}>
-              <th className="px-3 py-3 text-center">Pot</th>
-              <th className="px-3 py-3">Grp</th>
-              <th className="px-3 py-3">Team</th>
-              <th className="px-3 py-3">Owner(s)</th>
-              <th className="px-3 py-3 text-center">P</th>
-              <th className="px-3 py-3 text-center">W-D-L</th>
-              <th className="px-3 py-3 text-center">GF-GA</th>
-              <th className="px-3 py-3 text-center">GD</th>
-              <th className="px-3 py-3 text-center">🟥</th>
-              <th className="px-3 py-3 text-right">Pts</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i: number) => (
-              <tr key={i} className="lb-row" style={{ borderTop: "1px solid var(--border)" }}>
-                <td className="px-3 py-2 text-center">
-                  <span className="inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: "var(--panel-2)", border: "1px solid var(--border)" }}>{r.pot ?? "—"}</span>
-                </td>
-                <td className="px-3 py-2">{r.grp ?? "—"}</td>
-                <td className="px-3 py-2 font-semibold">
-                  <span className="inline-flex items-center gap-2">
-                    {r.flag && (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img src={r.flag} alt="" width={22} height={16} className="rounded-sm shrink-0" style={{ border: "1px solid var(--border)", objectFit: "cover" }} />
-                    )}
-                    {r.name}
-                  </span>
-                </td>
-                <td className="px-3 py-2" style={{ color: "var(--muted)" }}>{r.owner}</td>
-                <td className="px-3 py-2 text-center tnum">{r.st?.played ?? 0}</td>
-                <td className="px-3 py-2 text-center tnum">{r.st?.wins ?? 0}-{r.st?.draws ?? 0}-{r.st?.losses ?? 0}</td>
-                <td className="px-3 py-2 text-center tnum">{r.st?.goals_for ?? 0}-{r.st?.goals_against ?? 0}</td>
-                <td className="px-3 py-2 text-center tnum font-semibold" style={{ color: r.gd > 0 ? "#2e9e5b" : r.gd < 0 ? "#d9544d" : "var(--muted)" }}>
-                  {r.gd > 0 ? `+${r.gd}` : r.gd}
-                </td>
-                <td className="px-3 py-2 text-center tnum">{r.st?.red_cards ?? 0}</td>
-                <td className="px-3 py-2 text-right font-display tnum" style={{ color: "var(--accent)" }}>{r.st?.points ?? 0}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+  // Championship depends on the final, independently of sweepstake points.
+  const winner = matches.find(m => m.round === "Final")?.winner_team_id;
+  const champion = rows.find(t => t.id === winner);
+  const players = new Set(data.flatMap(t => t.picks.map(p => p.players?.name)).filter(Boolean));
+  const columns = ["Team", "Owners", "Pot", "Grp", "P", "W-D-L", "GF-GA", "GD", "Red", "Pts"];
+  return <>
+    {champion?.st && <div className="stadium champions">
+      <div className="frame">
+        <div className="eyebrow">World champions / 2026</div>
+        <div className="headline">{champion.name} <b>{champion.st.points} pts</b></div>
+        {champion.st.played} played · {champion.st.wins} wins · {champion.st.draws} {champion.st.draws === 1 ? "draw" : "draws"} · {champion.st.losses} losses
       </div>
-    </section>
-  );
+    </div>}
+    <div className="frame">
+      <div className="section-heading"><h1>Teams &amp; owners</h1><span>{rows.length} teams · {players.size} players</span></div>
+      <table className="teams" aria-label="Team results">
+        <thead><tr>{columns.map(c => <th key={c} scope="col">{c}</th>)}</tr></thead>
+        <tbody>{rows.map(r => {
+          const s = r.st;
+          const values = [r.pot, r.grp, s?.played, s && [s.wins, s.draws, s.losses].join("-"),
+            s && [s.goals_for, s.goals_against].join("-"), s && (r.gd > 0 ? "+" + r.gd : r.gd), s?.red_cards];
+          return <tr key={r.id}>
+            <th scope="row">{r.name}</th><td>{r.owner}</td>
+            {values.map((value, i) => <td key={columns[i + 2]} data-label={columns[i + 2]}>{value ?? "—"}</td>)}
+            <td>{s?.points ?? "—"}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
+  </>;
 }

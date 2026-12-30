@@ -43,7 +43,7 @@ export async function getLeaderboard() {
 
 export async function getTeams() {
   const { data } = await supabase.from("teams")
-    .select("name, flag, grp, pot, team_stats(played, wins, draws, losses, goals_for, goals_against, red_cards, points), picks(players(name))")
+    .select("id, name, grp, pot, team_stats(played, wins, draws, losses, goals_for, goals_against, red_cards, points), picks(players(name))")
     .throwOnError();
   return data;
 }
