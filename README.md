@@ -194,3 +194,7 @@ The archive uses dynamic server rendering. Four AI-generated WebP stadium illust
 Use the public read configuration above and run `npm run dev`. Check desktop and narrow mobile layouts in both themes. The podium plays once per tab session. Replay during the reveal should restart cleanly. Reduced motion shows the final scores immediately and hides Replay.
 
 Check 22 standings, 104 matches including the featured final, and 48 teams. Compare the extra-time final with the ten-goal third-place match. Verify the statistics jump, return link, long owner lists and keyboard navigation. These checks need no polling credentials or database writes.
+
+## Licence
+
+The original software is available under the [MIT licence](LICENSE). Tournament and ESPN-derived data, participant records and aliases, stadium imagery, screenshots and third-party material are outside the grant. See [licence scope](LICENSE-SCOPE.md) for details.
