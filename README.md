@@ -1,10 +1,44 @@
 # World Cup 2026 Office Sweepstake
 
-Archived leaderboard for a 22-player office sweepstake. Each player drafted four teams
-(one per pot); teams earn points for results and knockout progress, multiplied by
-their pot, and the site preserves the final tournament results.
+[![CI](https://github.com/ErnstEnslin/worldcup-sweepstake/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ErnstEnslin/worldcup-sweepstake/actions/workflows/ci.yml)
 
-**Stack:** Next.js (App Router) · Supabase (Postgres) · Vercel · ESPN's unofficial API.
+[View the leaderboard](https://worldcup-sweepstake-ecru-one.vercel.app/) · [Browse matches](https://worldcup-sweepstake-ecru-one.vercel.app/matches) · [Explore teams](https://worldcup-sweepstake-ecru-one.vercel.app/picks)
+
+A read-only archive of a 22-player office sweepstake covering 48 teams and 104 matches.
+Each participant drafted four teams, one per pot. The leaderboard breaks down each
+score by team, using football aliases to protect participant identities.
+
+![Final standings with The Overlap on 85 points, The Anchor on 74 and The Enforcer on 66](docs/images/standings.jpg)
+
+## From match results to points
+
+The original ESPN integration collected results and match events during the tournament.
+The [scoring rules](lib/poller/scoring.ts) award points for results and knockout progress,
+then apply a pot multiplier. Penalty shoot-outs count as draws and winning the final
+earns no separate championship bonus. The [calculations](lib/poller/calculate.ts)
+run independently of database access.
+
+The [final report](https://worldcup-sweepstake-ecru-one.vercel.app/matches/760517)
+shows the winning goal in extra time alongside the teams’ attacking statistics.
+
+![Spain’s 1–0 win over Argentina with the score progression, event feed and shot comparison](docs/images/final.jpg)
+
+## Production Lighthouse snapshot
+
+| Page | Device | Performance | Accessibility | Best practices | SEO |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Leaderboard | Mobile | 98 | 100 | 100 | 100 |
+| Matches | Mobile | 96 | 100 | 100 | 100 |
+| Teams | Mobile | 98 | 100 | 100 | 100 |
+| Final report | Mobile | 100 | 100 | 100 | 100 |
+| Leaderboard | Desktop | 100 | 100 | 100 | 100 |
+
+One Lighthouse 13.9.1 lab run per page and device on 30 December 2026, using
+Edge against production commit [9fcaa71](https://github.com/ErnstEnslin/worldcup-sweepstake/commit/9fcaa7170d2ff8e533193233bb01f4b25910728f).
+Scores vary by run. Automated checks cover only part of accessibility and do
+not measure real-user performance.
+
+**Stack** · Next.js App Router · TypeScript · Supabase (PostgreSQL) · Vercel · ESPN's unofficial API.
 
 ## How it works
 
