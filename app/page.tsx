@@ -1,3 +1,4 @@
+import Podium from "./podium";
 // app/page.tsx
 import { competitionRanks } from "@/lib/standings";
 import type { ReactNode } from "react";
@@ -22,17 +23,29 @@ export default async function Page() {
 
   const ranks = competitionRanks(standings.map((row) => row.total_points));
 
-  return (
-    <div className="space-y-12">
+  const final = matches.find(m => m.round === "Final" && FIN_SET.has(m.status ?? ""));
+  // A three-step podium cannot represent shared places without excluding someone.
+  const showPodium = final && ranks[2] === 3 && ranks[1] === 2 && ranks[3] !== 3;
+  return <>
+    {showPodium && <Podium leaders={standings.slice(0, 3).map(s => ({
+      name: s.player?.name ?? "—", points: s.total_points,
+    }))} />}
+    <div className="frame space-y-12">
       <AutoRefresh active seconds={hasLive ? 45 : 300} />
 
       <LiveStrip matches={matches} teamName={teamName} teamFlag={teamFlag} now={now} />
 
       {/* LEADERBOARD */}
-      <section className="rise">
-        <h1 className="section-title text-3xl sm:text-4xl mb-6">Leaderboard</h1>
-        <div className="panel overflow-hidden">
-          <table className="w-full text-sm">
+      <section>
+        <div className="section-heading">
+          <h1>{final ? "Final standings" : "Leaderboard"}</h1>
+          {final && <Link href={`/matches/${final.id}`}>
+            {teamName.get(final.home_team_id)} <b>{final.home_goals}–{final.away_goals}</b> {teamName.get(final.away_team_id)}
+            {final.status === "AET" && " · After extra time"}{final.status === "PEN" && " · Penalties"}
+          </Link>}
+        </div>
+        <div>
+          <table className="w-full text-sm board">
             <thead>
               <tr className="text-left uppercase tracking-wider text-xs" style={{ background: "var(--head-bg)", color: "var(--head-text)" }}>
                 <th className="px-4 py-3 w-14 text-center">#</th>
@@ -59,7 +72,7 @@ export default async function Page() {
                 );
               })}
               {standings.length === 0 && (
-                <tr><td className="px-4 py-8 text-center" style={{ color: "var(--muted)" }} colSpan={4}>No standings yet — seed players and run the poller.</td></tr>
+                <tr><td className="px-4 py-8 text-center" style={{ color: "var(--muted)" }} colSpan={4}>No standings available.</td></tr>
               )}
             </tbody>
           </table>
@@ -95,7 +108,7 @@ export default async function Page() {
 
       <ScoringInfo />
     </div>
-  );
+  </>;
 }
 
 // ---------- Live score strip ----------
@@ -171,13 +184,12 @@ function LiveStrip({ matches, teamName, teamFlag, now }: {
 // Points come from standings.breakdown (written by the poller each recompute).
 function TeamChips({ list, breakdown }: { list: { pot: number; name: string }[]; breakdown: Record<string, number> }) {
   return (
-    <span className="inline-flex flex-wrap gap-1.5">
+    <span className="draft">
       {list.map((t) => {
         const pts = breakdown[t.name];
         return (
           <span key={t.name}
-            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs"
-            style={{ background: "var(--panel-2)", border: "1px solid var(--border)", color: "var(--muted)" }}>
+            className="inline-flex gap-1">
             {t.name}
             {pts != null && <span className="font-semibold tnum" style={{ color: "var(--accent)" }}>{pts}</span>}
           </span>
